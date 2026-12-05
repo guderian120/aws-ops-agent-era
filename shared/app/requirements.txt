@@ -1,0 +1,6 @@
+# boto3 is provided by the Lambda Python runtime.
+# With the ADOT Lambda layer attached, the OpenTelemetry SDK, API and
+# auto-instrumentation are provided by the layer (layer ARN is region,
+# architecture and runtime specific; see the ADOT documentation).
+#
+# No third-party packages are required to run the baseline application.

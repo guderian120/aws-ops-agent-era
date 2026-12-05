@@ -1,0 +1,15 @@
+# Copy this file to terraform.tfvars and edit it before running apply.
+# terraform.tfvars is gitignored, so a real email stays out of the repo.
+aws_region    = "us-east-1"
+project       = "ops-agent-era"
+post          = "01"
+owner         = "your-name-or-handle"
+environment   = "sandbox"
+name_prefix   = "ops-era-post01"
+alarm_email   = "you@example.com"
+
+# Safety first: cap the demo.
+monthly_budget_usd = 25
+
+# Log format, tracing, and failure injection live in the scenario files:
+# baseline.tfvars, structured.tfvars, tracing.tfvars, failure.tfvars.
