@@ -18,10 +18,10 @@ logic. The only difference is configuration applied by Terraform.
 ## Modes and switches
 
 All three modes deploy the same ZIP. Terraform changes:
-P
+
 - `log_format = "plain"`: plain text logs, the "before" state.
 - `log_format = "json"`: JSON logs with request id, route, status, and duration.
-- `enable_tracing = true`: ADOT Lambda layer attached, `AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-handler`, OTLP traces exported, custom spans become visible. Post 1 combines this with JSON logs.
+- `enable_tracing = true`: AWS Lambda layer for OpenTelemetry attached, `AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-instrument`, OTLP traces exported, custom spans become visible. Post 1 combines this with JSON logs.
 
 Because the application code is identical, the latency difference you measure is
 the telemetry overhead (layer init + export), not a different implementation.

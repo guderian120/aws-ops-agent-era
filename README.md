@@ -67,10 +67,12 @@ aws-ops-agent-era/
 ## Prerequisites
 
 - Terraform >= 1.6
-- AWS CLI v2 with credentials for a **sandbox** account
+- AWS CLI v2.32+ with `aws login` for the new AWS experience, or credentials for a **sandbox** account
 - Python 3.12+ (local tests and scripts)
 - An email address for budget and alarm notifications
-- Budgets and CloudWatch permissions in the target account
+- Budgets and CloudWatch permissions in the target project
+
+The examples use the `eu-north-1` project Region. Confirm your selected Region in AWS Settings > View all projects > Overview > Additional Info > Region.
 
 ## Safety first
 
@@ -86,10 +88,11 @@ aws-ops-agent-era/
 ## Quickstart (Post 1)
 
 ```bash
-# 1. Local checks
+# 1. Local checks and read-only AWS preflight
 make test
 make init-post1
 make validate-post1
+make preflight PROFILE=ops-era REGION=eu-north-1
 
 # 2. Edit the gitignored terraform.tfvars (owner, email, region, budget)
 cd post-01-instrument-from-zero/infra
@@ -105,9 +108,9 @@ export API_URL="$(terraform output -raw api_url)"
 LABEL=structured REQUESTS=100 CONCURRENCY=10 \
   ../../post-01-instrument-from-zero/scripts/load-test.sh
 
-# 5. Verify the ADOT layer ARN in tracing.tfvars/failure.tfvars, enable
-#    Transaction Search, then add traces
-../../shared/scripts/enable_transaction_search.sh --apply --region us-east-1 --index-percentage 1
+# 5. The ADOT layer ARN is derived from the Region. Enable Transaction
+#    Search, then add traces.
+../../shared/scripts/enable_transaction_search.sh --apply --region eu-north-1 --index-percentage 1
 terraform apply -var-file=tracing.tfvars
 LABEL=tracing REQUESTS=100 CONCURRENCY=10 \
   ../../post-01-instrument-from-zero/scripts/load-test.sh

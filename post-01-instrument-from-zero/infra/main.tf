@@ -1,6 +1,20 @@
 locals {
   orders_table_name = var.orders_table_name != "" ? var.orders_table_name : "${var.name_prefix}-orders"
   alarm_emails      = var.alarm_email != "" ? [var.alarm_email] : []
+
+  # AWS Lambda layer for OpenTelemetry (Python). Verified against the ADOT
+  # Lambda layer ARN table on 2026-12-05. Layer versions differ by region.
+  adot_layer_arns = {
+    us-east-1      = "arn:aws:lambda:us-east-1:615299751070:layer:AWSOpenTelemetryDistroPython:33"
+    us-east-2      = "arn:aws:lambda:us-east-2:615299751070:layer:AWSOpenTelemetryDistroPython:30"
+    us-west-2      = "arn:aws:lambda:us-west-2:615299751070:layer:AWSOpenTelemetryDistroPython:37"
+    eu-north-1     = "arn:aws:lambda:eu-north-1:615299751070:layer:AWSOpenTelemetryDistroPython:30"
+    ap-southeast-2 = "arn:aws:lambda:ap-southeast-2:615299751070:layer:AWSOpenTelemetryDistroPython:30"
+  }
+
+  default_adot_layer_arn = lookup(local.adot_layer_arns, var.aws_region, "")
+  adot_layer_arn         = var.adot_layer_arn != "" ? var.adot_layer_arn : local.default_adot_layer_arn
+  otlp_traces_endpoint   = var.otlp_traces_endpoint != "" ? var.otlp_traces_endpoint : "https://xray.${var.aws_region}.amazonaws.com/v1/traces"
 }
 
 module "label" {
@@ -39,8 +53,8 @@ module "app" {
   table_arn  = module.orders_table.arn
 
   enable_tracing          = var.enable_tracing
-  adot_layer_arn          = var.adot_layer_arn
-  otlp_traces_endpoint    = var.otlp_traces_endpoint
+  adot_layer_arn          = local.adot_layer_arn
+  otlp_traces_endpoint    = local.otlp_traces_endpoint
   otlp_metrics_endpoint   = var.otlp_metrics_endpoint
   otlp_logs_endpoint      = var.otlp_logs_endpoint
   otel_log_group          = var.otel_log_group

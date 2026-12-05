@@ -3,8 +3,8 @@
 # Load test the deployed orders API and write a results CSV.
 #
 # Usage:
-#   API_URL=https://abc.execute-api.us-east-1.amazonaws.com scripts/load-test.sh
-#   scripts/load-test.sh https://abc.execute-api.us-east-1.amazonaws.com
+#   API_URL=https://abc.execute-api.eu-north-1.amazonaws.com scripts/load-test.sh
+#   scripts/load-test.sh https://abc.execute-api.eu-north-1.amazonaws.com
 #
 # Environment:
 #   REQUESTS     number of requests (default 100)
@@ -25,7 +25,7 @@ fi
 
 if [[ -z "${API_URL}" ]]; then
   echo "Set API_URL or pass the API URL as the first argument." >&2
-  echo "Example: API_URL=https://abc.execute-api.us-east-1.amazonaws.com scripts/load-test.sh" >&2
+  echo "Example: API_URL=https://abc.execute-api.eu-north-1.amazonaws.com scripts/load-test.sh" >&2
   exit 2
 fi
 

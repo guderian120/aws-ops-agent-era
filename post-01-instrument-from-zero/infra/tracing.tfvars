@@ -1,21 +1,15 @@
 # Instrumented deployment.
-# VERIFY both values in the current AWS docs before applying:
-#   1) ADOT Lambda layer ARN for your region, python3.12 and architecture.
-#   2) CloudWatch OTLP traces endpoint (and whether Transaction Search is enabled).
-# If aws_region is not us-east-1, update the layer ARN and endpoint below.
-#
-# The layer ARN below is an EXAMPLE for us-east-1 / x86_64. It may be out of date.
 # Region, owner, email, and budget come from terraform.tfvars.
+# The ADOT layer ARN and OTLP traces endpoint are derived from aws_region.
+# Override them only if your region is not in the built-in map in main.tf.
 log_format     = "json"
 enable_tracing = true
 
-adot_layer_arn       = "arn:aws:lambda:us-east-1:901920570463:layer:aws-otel-python-amd64-ver-1-32-0:1"
-otlp_traces_endpoint = "https://xray.us-east-1.amazonaws.com/v1/traces"
+# Optional overrides:
+# adot_layer_arn       = "arn:aws:lambda:<region>:615299751070:layer:AWSOpenTelemetryDistroPython:<version>"
+# otlp_traces_endpoint = "https://xray.<region>.amazonaws.com/v1/traces"
 
-# Verified endpoints if you later want them (collectorless ADOT):
-#   metrics: https://monitoring.us-east-1.amazonaws.com/v1/metrics
-#   logs:    https://logs.us-east-1.amazonaws.com/v1/logs
-# Metrics are optional for this post; logs already go to CloudWatch via Lambda.
+# Metrics and OTLP logs are optional. Lambda logs already go to CloudWatch.
 otlp_metrics_endpoint = ""
 otlp_logs_endpoint    = ""
 

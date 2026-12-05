@@ -38,7 +38,11 @@ You deploy the same code in three states:
 
 ## Prerequisites and cost
 
-You need Terraform 1.6 or newer, AWS CLI v2, Python 3.12 or newer for the local scripts, and an AWS account you can break. Use a sandbox account if you have one.
+You need Terraform 1.6 or newer, AWS CLI v2, Python 3.12 or newer for the local scripts, and an AWS project or sandbox account you can break.
+
+For the new AWS experience, use AWS CLI 2.32 or newer and run `aws login --profile <name>`. The CLI stores temporary credentials and refreshes them automatically. The credentials last 12 hours, and the refresh token lasts 90 days. New projects are assigned one Region. This draft uses `eu-north-1`. Confirm your project Region in AWS Settings > View all projects > Overview > Additional Info > Region.
+
+Some Skill Builder labs use a restricted sandbox that does not allow the IAM role and API Gateway resources this post creates. If `scripts/preflight.sh` fails, use a normal project or sandbox account.
 
 Set a budget before the first apply. The stack creates a monthly budget when you set `alarm_email`, but the email subscription only works after you confirm it. The default cap is 25 USD.
 
@@ -46,16 +50,17 @@ Read [cost.md](cost.md) for the pricing model. The short version: two Lambdas, o
 
 There are no cost numbers in this draft yet. They go in `cost.md` and the results table after the run.
 
-> VERIFY before you apply: the ADOT layer ARN in `tracing.tfvars` is an example for `us-east-1` and `x86_64`. Look up the current ARN for Python 3.12 and your architecture in the ADOT documentation, and replace it.
+> The ADOT layer ARN is derived from `aws_region` in `main.tf` for `us-east-1`, `us-east-2`, `us-west-2`, `eu-north-1`, and `ap-southeast-2`. Override it in `tracing.tfvars` only if your Region is not in that map. The default assumes `x86_64`; if you switch the Lambda architecture to `arm64`, set the matching `arm64` layer ARN.
 
 ## Step 0: safety before telemetry
 
 Run these checks once.
 
-1. Confirm you are in the sandbox account: `aws sts get-caller-identity`.
-2. From `infra/`, create the local identity file: `cp terraform.tfvars.example terraform.tfvars`, then set `owner`, `alarm_email`, and `aws_region`. `terraform.tfvars` is gitignored.
-3. Keep `monthly_budget_usd` small in `terraform.tfvars`. The example uses 25.
-4. Confirm the teardown path works before you create anything: `../scripts/teardown.sh --tfvars baseline.tfvars`. It asks for confirmation, so you can answer no.
+1. Confirm you are in the right project: `aws sts get-caller-identity --profile <name>`.
+2. Run the read-only preflight: `./scripts/preflight.sh --profile <name> --region eu-north-1`.
+3. From `infra/`, create the local identity file: `cp terraform.tfvars.example terraform.tfvars`, then set `owner`, `alarm_email`, and `aws_region`. `terraform.tfvars` is gitignored.
+4. Keep `monthly_budget_usd` small in `terraform.tfvars`. The example uses 25.
+5. Confirm the teardown path works before you create anything: `../scripts/teardown.sh --tfvars baseline.tfvars`. It asks for confirmation, so you can answer no.
 
 All resources get `project=ops-agent-era`, `post=01`, `owner=<you>`, and `environment=sandbox` tags through the shared label module.
 
@@ -130,8 +135,8 @@ The request id ties a log line to a specific invocation. The order id ties it to
 Transaction Search must be on before the OTLP traces endpoint will accept spans. It is an account-level setting, and the indexing percentage affects cost. The helper script runs the documented API flow:
 
 ```bash
-../../shared/scripts/enable_transaction_search.sh --status --region us-east-1
-../../shared/scripts/enable_transaction_search.sh --apply --region us-east-1 --index-percentage 1
+../../shared/scripts/enable_transaction_search.sh --status --region eu-north-1
+../../shared/scripts/enable_transaction_search.sh --apply --region eu-north-1 --index-percentage 1
 ```
 
 It installs a CloudWatch Logs resource policy for `xray.amazonaws.com`, switches the trace segment destination to CloudWatch Logs, and sets the default indexing rule. Spans can take about ten minutes to show up.
@@ -142,7 +147,7 @@ With Transaction Search active, replace the layer ARN in `tracing.tfvars` and `f
 terraform apply -var-file=tracing.tfvars
 ```
 
-Terraform attaches the ADOT Lambda layer and sets `AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-handler`. It also sets `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https://xray.us-east-1.amazonaws.com/v1/traces`, keeps Application Signals off to avoid duplicate ingestion, and uses `parentbased_traceidratio` with a sample ratio of 1.0. A ratio of 1.0 keeps every trace, which is fine for a few hundred demo requests. Lower it before you send real traffic.
+Terraform attaches the AWS Lambda layer for OpenTelemetry and sets `AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-instrument`. It also sets `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https://xray.eu-north-1.amazonaws.com/v1/traces`, keeps Application Signals off to avoid duplicate ingestion, and uses `parentbased_traceidratio` with a sample ratio of 1.0. A ratio of 1.0 keeps every trace, which is fine for a few hundred demo requests. Lower it before you send real traffic.
 
 Send one order and open the trace in CloudWatch:
 
@@ -308,7 +313,7 @@ python3 ../../shared/scripts/cost_report.py --start 2026-12-01 --end 2026-12-08
 Transaction Search stays enabled for the whole account until you revert it:
 
 ```bash
-../../shared/scripts/enable_transaction_search.sh --revert --region us-east-1
+../../shared/scripts/enable_transaction_search.sh --revert --region eu-north-1
 ```
 
 Record the real spend in [cost.md](cost.md), including any shared or untagged resources you could not attribute.

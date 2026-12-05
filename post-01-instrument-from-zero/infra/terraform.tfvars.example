@@ -1,6 +1,11 @@
 # Copy this file to terraform.tfvars and edit it before running apply.
 # terraform.tfvars is gitignored, so a real email stays out of the repo.
-aws_region    = "us-east-1"
+#
+# New AWS project accounts are assigned one region: us-east-2 (US),
+# eu-north-1 (Europe), or ap-southeast-2 (Asia Pacific). Use that region.
+# Project SCPs may block API Gateway, DynamoDB, Lambda, and SNS in us-east-1
+# and us-west-2, so do not use those regions for a project account.
+aws_region    = "eu-north-1"
 project       = "ops-agent-era"
 post          = "01"
 owner         = "your-name-or-handle"

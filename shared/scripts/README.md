@@ -25,10 +25,10 @@ python3 shared/scripts/load_test.py \
 python3 shared/scripts/cost_report.py --start 2026-12-01 --end 2026-12-08
 
 # Turn on Transaction Search (one-time per account/region)
-shared/scripts/enable_transaction_search.sh --apply --region us-east-1
+shared/scripts/enable_transaction_search.sh --apply --region eu-north-1
 
 # Show current status
-shared/scripts/enable_transaction_search.sh --status --region us-east-1
+shared/scripts/enable_transaction_search.sh --status --region eu-north-1
 ```
 
 ## Notes

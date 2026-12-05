@@ -11,15 +11,15 @@
 #
 # Usage:
 #   shared/scripts/enable_transaction_search.sh --status
-#   shared/scripts/enable_transaction_search.sh --apply --region us-east-1 --index-percentage 1
-#   shared/scripts/enable_transaction_search.sh --revert --region us-east-1
+#   shared/scripts/enable_transaction_search.sh --apply --region eu-north-1 --index-percentage 1
+#   shared/scripts/enable_transaction_search.sh --revert --region eu-north-1
 #
 # Requires: awscli v2, jq-free (uses python3 for JSON), and IAM permissions for
 # the actions listed in the Transaction Search getting-started docs.
 #
 set -euo pipefail
 
-REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-eu-north-1}}"
 INDEX_PERCENTAGE="1"
 ACTION="status"
 ASSUME_YES=0

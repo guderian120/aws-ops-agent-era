@@ -1,0 +1,38 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.6"
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+
+      - name: Initialize the Post 1 root module
+        run: terraform -chdir=post-01-instrument-from-zero/infra init -backend=false
+
+      - name: Validate the Post 1 root module
+        run: terraform -chdir=post-01-instrument-from-zero/infra validate
+
+      - name: Run the shared app unit tests
+        run: PYTHONPATH=shared/app python3 -m unittest discover -s shared/app/tests -v

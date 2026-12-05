@@ -2,7 +2,7 @@ SHELL := /bin/bash
 TF := terraform
 POST1 := post-01-instrument-from-zero
 
-.PHONY: help fmt fmt-check init-post1 validate-post1 test verify \
+.PHONY: help fmt fmt-check init-post1 validate-post1 preflight test verify \
 	plan-baseline apply-baseline plan-structured apply-structured \
 	plan-tracing apply-tracing plan-failure apply-failure \
 	load-baseline load-structured load-tracing recover \
@@ -23,6 +23,9 @@ init-post1: ## Initialize the Post 1 root module (no backend)
 
 validate-post1: ## Validate the Post 1 root module
 	$(TF) -chdir=$(POST1)/infra validate
+
+preflight: ## Read-only AWS permission check for Post 1
+	$(POST1)/scripts/preflight.sh $(if $(PROFILE),--profile $(PROFILE),) $(if $(REGION),--region $(REGION),)
 
 test: ## Run shared app unit tests
 	PYTHONPATH=shared/app python3 -m unittest discover -s shared/app/tests -v

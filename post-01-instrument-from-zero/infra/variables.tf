@@ -1,7 +1,7 @@
 variable "aws_region" {
-  description = "AWS region for the demo."
+  description = "AWS region for the demo. New AWS project accounts are assigned us-east-2 (US), eu-north-1 (Europe), or ap-southeast-2 (Asia Pacific). Project SCPs may block API Gateway, DynamoDB, Lambda, and SNS in us-east-1 and us-west-2."
   type        = string
-  default     = "us-east-1"
+  default     = "eu-north-1"
 }
 
 variable "project" {
@@ -70,13 +70,13 @@ variable "enable_tracing" {
 }
 
 variable "adot_layer_arn" {
-  description = "ADOT Lambda layer ARN for your region, runtime (python3.12) and architecture. VERIFY in the ADOT docs."
+  description = "Optional override for the AWS Lambda layer for OpenTelemetry ARN. Empty uses the built-in map for us-east-1, us-east-2, us-west-2, eu-north-1, and ap-southeast-2."
   type        = string
   default     = ""
 }
 
 variable "otlp_traces_endpoint" {
-  description = "CloudWatch OTLP traces endpoint. VERIFY in the current CloudWatch OTLP docs."
+  description = "Optional override for the CloudWatch OTLP traces endpoint. Empty derives https://xray.<region>.amazonaws.com/v1/traces."
   type        = string
   default     = ""
 }
