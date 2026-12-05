@@ -6,7 +6,7 @@ logic. The only difference is configuration applied by Terraform.
 
 ## Files and tracing points
 
-| File | Why it matters in this post |
+| File | Why it matters in this post | 
 |------|-----------------------------|
 | `shared/app/api/handler.py` | Request routing, JSON logs, `api.create_order` parent span, `lambda.invoke.enrich` child span, failure injection. |
 | `shared/app/enrich/handler.py` | Second service hop; attaches remote trace context and creates `enrich.order`. |
