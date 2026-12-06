@@ -141,11 +141,61 @@ Transaction Search must be on before the OTLP traces endpoint will accept spans.
 
 It installs a CloudWatch Logs resource policy for `xray.amazonaws.com`, switches the trace segment destination to CloudWatch Logs, and sets the default indexing rule. Spans can take about ten minutes to show up.
 
-With Transaction Search active, replace the layer ARN in `tracing.tfvars` and `failure.tfvars`, then apply:
+### Layer ARN: automatic for supported Regions
+
+`infra/main.tf` derives the ADOT layer ARN from `aws_region`. For the Regions in its built-in map, you do **not** edit `tracing.tfvars` or `failure.tfvars`:
+
+| Region | Default layer ARN |
+|--------|-------------------|
+| `us-east-1` | `arn:aws:lambda:us-east-1:615299751070:layer:AWSOpenTelemetryDistroPython:33` |
+| `us-east-2` | `arn:aws:lambda:us-east-2:615299751070:layer:AWSOpenTelemetryDistroPython:30` |
+| `us-west-2` | `arn:aws:lambda:us-west-2:615299751070:layer:AWSOpenTelemetryDistroPython:37` |
+| `eu-north-1` | `arn:aws:lambda:eu-north-1:615299751070:layer:AWSOpenTelemetryDistroPython:30` |
+| `ap-southeast-2` | `arn:aws:lambda:ap-southeast-2:615299751070:layer:AWSOpenTelemetryDistroPython:30` |
+
+For this post's `eu-north-1` project, Terraform uses:
+
+```text
+arn:aws:lambda:eu-north-1:615299751070:layer:AWSOpenTelemetryDistroPython:30
+```
+
+You only need to set `adot_layer_arn` yourself when:
+
+- your Region is not in the map;
+- you need a newer layer version;
+- you changed the Lambda architecture to `arm64` and need the matching layer;
+- you want to pin a specific version different from the default.
+
+Set the same value in **both** `tracing.tfvars` and `failure.tfvars`, because the failure drill also needs tracing:
+
+```hcl
+adot_layer_arn = "arn:aws:lambda:eu-north-1:615299751070:layer:AWSOpenTelemetryDistroPython:30"
+```
+
+Verify the layer version exists before applying:
+
+```bash
+aws lambda get-layer-version \
+  --layer-name arn:aws:lambda:eu-north-1:615299751070:layer:AWSOpenTelemetryDistroPython \
+  --version-number 30 \
+  --region eu-north-1 \
+  --query 'LayerVersionArn' \
+  --output text
+```
+
+Then apply tracing:
 
 ```bash
 terraform apply -var-file=tracing.tfvars
 ```
+
+For the failure drill, apply the same layer ARN with:
+
+```bash
+terraform apply -var-file=failure.tfvars
+```
+
+After recovery, return to `tracing.tfvars`.
 
 Terraform attaches the AWS Lambda layer for OpenTelemetry and sets `AWS_LAMBDA_EXEC_WRAPPER=/opt/otel-instrument`. It also sets `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https://xray.eu-north-1.amazonaws.com/v1/traces`, keeps Application Signals off to avoid duplicate ingestion, and uses `parentbased_traceidratio` with a sample ratio of 1.0. A ratio of 1.0 keeps every trace, which is fine for a few hundred demo requests. Lower it before you send real traffic.
 
@@ -289,7 +339,7 @@ These were checked against the AWS docs on 2026-12-03:
 
 Still `VERIFY` before publishing:
 
-- The exact ADOT layer ARN and the current layer version.
+- The layer versions in `infra/main.tf` are current. Re-check the ADOT layer table before publishing.
 - The console wording for the trace search screen, which changes.
 - The current Transaction Search pricing and free indexing allowance.
 
