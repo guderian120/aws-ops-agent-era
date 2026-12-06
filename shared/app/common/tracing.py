@@ -48,7 +48,17 @@ def span(name, attributes=None):
                 current.set_attribute(key, value)
             except Exception:
                 pass
-        yield current
+        try:
+            yield current
+        except Exception as exc:
+            try:
+                from opentelemetry.trace import Status, StatusCode
+
+                current.record_exception(exc)
+                current.set_status(Status(StatusCode.ERROR, str(exc)))
+            except Exception:
+                pass
+            raise
 
 
 @contextlib.contextmanager
