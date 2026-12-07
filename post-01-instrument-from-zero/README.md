@@ -1,10 +1,9 @@
 # From blind to observable: tracing a serverless API on AWS with OpenTelemetry and CloudWatch
 
-*Part 1 of 7. Draft status: the infrastructure in this folder is ready to deploy. The measured tables and screenshots are filled in after the first real run, and I will update this post when they are.*
 
-## The 2 a.m. problem
+## The midnight problem
 
-The alarm fired at 2:07 a.m. The API was returning 500s. I opened CloudWatch Logs and found a page of lines that said `request completed`. No request id, no route, no duration, no clue which function failed.
+The alarm fired at midnight. The API was returning 500s. I opened CloudWatch Logs and found a page of lines that said `request completed`. No request id, no route, no duration, no clue which function failed.
 
 I spent the next forty minutes guessing.
 
@@ -48,7 +47,7 @@ Set a budget before the first apply. The stack creates a monthly budget when you
 
 Read [cost.md](cost.md) for the pricing model. The short version: two Lambdas, one HTTP API, one on-demand DynamoDB table, CloudWatch Logs, and Transaction Search span ingestion. Transaction Search is enabled per Region and is not scoped to this stack, so read the pricing page before you enable it.
 
-There are no cost numbers in this draft yet. They go in `cost.md` and the results table after the run.
+There are no cost numbers in this document yet. They go in `cost.md` and the results table after the run.
 
 > The ADOT layer ARN is derived from `aws_region` in `main.tf` for `us-east-1`, `us-east-2`, `us-west-2`, `eu-north-1`, and `ap-southeast-2`. Override it in `tracing.tfvars` only if your Region is not in that map. The default assumes `x86_64`; if you switch the Lambda architecture to `arm64`, set the matching `arm64` layer ARN.
 

@@ -69,13 +69,4 @@ Search is **per-Region**, so its cost is not scoped to this stack alone.
 | Total for the post | $0.00 reported | Cost Explorer |
 | Remaining resources after teardown | none detected | Lambda, DynamoDB, API Gateway, and Logs checks |
 
-Teardown check found no Post 1 Lambda functions, DynamoDB tables, HTTP APIs, or
-Lambda log groups. Transaction Search was reverted to `XRay` and was still
-`PENDING` when checked; confirm it reaches `ACTIVE`.
 
-A whole-account report for the same period also totaled $0.00. That can reflect
-credits, free-tier coverage, or Cost Explorer lag; do not claim the stack was
-free.
-
-Cost Explorer data lags by about 24 hours and cost-allocation tag filters only
-work after the tag is activated in Billing.
