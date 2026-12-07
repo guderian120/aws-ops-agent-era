@@ -348,9 +348,9 @@ Latency values are medians of three 100-request runs. The tracing p99 includes c
 | Trace has 3+ spans | n/a | n/a | yes |
 | Time from alarm to root cause | n/a | not recorded | not recorded |
 
-Screenshots to capture before publishing:
+Screenshots:
 
-| Screenshot | Where to store it |
+| Screenshot | Location          |
 |------------|-------------------|
 | Plain log lines | `results/screenshots/baseline-logs.png` |
 | JSON log line and Logs Insights result | `results/screenshots/structured-logs.png` |
