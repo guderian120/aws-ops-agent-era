@@ -51,5 +51,3 @@ post-05-cost-operations/
 - [ ] Actual spend recorded.
 - [ ] Preview features labelled.
 - [ ] Resources destroyed.
-
-Next: [I broke my service on purpose](../post-03-ops-agent-vs-you/README.md).

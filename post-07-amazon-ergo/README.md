@@ -35,7 +35,7 @@ A triage function that turns an alarm and a short log excerpt into structured JS
 }
 ```
 
-The function reuses the Post 1 stack and the same logging and tracing patterns. The model call goes through the Bedrock Converse API with a cross-region inference profile. Model access, IAM, timeouts, token caps, and schema validation are explicit parts of the build.
+The function reuses the shared stack and the same logging and tracing patterns. The model call goes through the Bedrock Converse API with a cross-region inference profile. Model access, IAM, timeouts, token caps, and schema validation are explicit parts of the build.
 
 ## What this post will measure
 
@@ -109,5 +109,3 @@ post-07-amazon-ergo/
 - [ ] Quotas and IAM requirements recorded.
 - [ ] Turbo mode and self-hosting labelled as out of scope or preview.
 - [ ] Cost recorded and resources destroyed.
-
-Back to the [series index](../README.md).

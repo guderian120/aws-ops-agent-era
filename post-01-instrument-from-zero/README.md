@@ -46,7 +46,7 @@ Some Skill Builder labs use a restricted sandbox that does not allow the IAM rol
 
 Set a budget before the first apply. The stack creates a monthly budget when you set `alarm_email`, but the email subscription only works after you confirm it. The default cap is 25 USD.
 
-Read [cost.md](cost.md) for the pricing model. The short version: two Lambdas, one HTTP API, one on-demand DynamoDB table, CloudWatch Logs, and Transaction Search span ingestion. Transaction Search is account-wide, not scoped to this stack, so read the pricing page before you enable it.
+Read [cost.md](cost.md) for the pricing model. The short version: two Lambdas, one HTTP API, one on-demand DynamoDB table, CloudWatch Logs, and Transaction Search span ingestion. Transaction Search is enabled per Region and is not scoped to this stack, so read the pricing page before you enable it.
 
 There are no cost numbers in this draft yet. They go in `cost.md` and the results table after the run.
 
@@ -62,6 +62,20 @@ Run these checks once.
 4. Keep `monthly_budget_usd` small in `terraform.tfvars`. The example uses 25.
 5. Confirm the teardown path works before you create anything: `../scripts/teardown.sh --tfvars baseline.tfvars`. It asks for confirmation, so you can answer no.
 
+Make credentials available to Terraform. `--profile` on `aws` does not configure the Terraform AWS provider, and Terraform does not understand profiles created by `aws login` (`login_session`).
+
+If your profile uses static keys or `credential_process`, export it:
+
+```bash
+export AWS_PROFILE=<name>
+```
+
+If it uses `aws login`, export temporary credentials instead:
+
+```bash
+eval "$(aws configure export-credentials --profile <name> --format env)"
+```
+
 All resources get `project=ops-agent-era`, `post=01`, `owner=<you>`, and `environment=sandbox` tags through the shared label module.
 
 ## Step 1: deploy the baseline and look at what you cannot see
@@ -72,6 +86,8 @@ From `post-01-instrument-from-zero/infra`:
 terraform init -backend=false
 terraform apply -var-file=baseline.tfvars
 ```
+
+If Terraform reports `No valid credential sources found`, see Troubleshooting.
 
 The baseline sets `log_format = "plain"`. That detail matters. The shared application ships with JSON logging by default, and my first draft of this post compared "structured logs" with "structured logs plus traces" while calling the first one a baseline. It was not blind at all. I added the `LOG_FORMAT` toggle so the baseline is genuinely unhelpful.
 
@@ -110,8 +126,10 @@ Apply the structured configuration:
 
 ```bash
 terraform apply -var-file=structured.tfvars
-REQUESTS=100 CONCURRENCY=10 LABEL=structured ../scripts/load-test.sh
+REQUESTS=100 CONCURRENCY=2 LABEL=structured ../scripts/load-test.sh
 ```
+
+The test account has a Lambda concurrency quota of 5, so these examples use `CONCURRENCY=2`. Raise the quota before using 10.
 
 The log shape now looks like this (the values are illustrative, not measured):
 
@@ -132,10 +150,16 @@ The request id ties a log line to a specific invocation. The order id ties it to
 
 ## Step 3: enable Transaction Search and add traces
 
-Transaction Search must be on before the OTLP traces endpoint will accept spans. It is an account-level setting, and the indexing percentage affects cost. The helper script runs the documented API flow:
+Transaction Search must be on before the OTLP traces endpoint will accept spans. It is a per-Region setting, and the indexing percentage affects cost. Run the helper in the project Region (`eu-north-1`); the project SCP blocks this action in `us-east-1`. The helper script runs the documented API flow:
 
 ```bash
 ../../shared/scripts/enable_transaction_search.sh --status --region eu-north-1
+../../shared/scripts/enable_transaction_search.sh --apply --region eu-north-1 --index-percentage 100
+```
+
+Use 100% while capturing the single trace screenshot; at 1%, one trace may not be indexed. After the screenshot, return to 1% to control cost:
+
+```bash
 ../../shared/scripts/enable_transaction_search.sh --apply --region eu-north-1 --index-percentage 1
 ```
 
@@ -216,6 +240,8 @@ A healthy trace has at least four spans across two services:
 | `lambda.invoke.enrich` | api | `api.create_order` | `faas.invoked_name`, `order.id` |
 | `enrich.order` | enrich | remote parent from `traceparent` | `order.id`, `enrich.strategy` |
 
+Capture the trace detail page as `results/screenshots/trace-timeline.png`. It must show the nested spans above, not just the top-level Lambda segments. Then open `dynamodb.put_item` and save its details panel, including `order.id`, as `results/screenshots/dynamodb-span.png`.
+
 ```mermaid
 sequenceDiagram
   participant C as Client
@@ -257,11 +283,15 @@ The alarms are what make the next step possible. Without them, the failure is ju
 Inject a deterministic 500 on `POST /orders`:
 
 ```bash
+# If <name> uses aws login:
+eval "$(aws configure export-credentials --profile <name> --format env)"
 ../scripts/fail.sh
-REQUESTS=60 CONCURRENCY=5 LABEL=failure ../scripts/load-test.sh
+REQUESTS=60 CONCURRENCY=2 LABEL=failure-r1 ../scripts/load-test.sh
 ```
 
-Wait for the 5xx alarm. Start a timer when the notification arrives. Then follow the same path you would at 2 a.m.:
+If `fail.sh` fails, the failure is not active. Do not run the load test until it succeeds. Use `failure-r1`, `failure-r2`, and `failure-r3` for the three timed runs.
+
+Wait for the 5xx alarm. Keep Transaction Search at 100% indexing until after you capture the failing span, then return to 1%. Start a timer when the notification arrives. Then follow the same path you would at 2 a.m.:
 
 1. The alarm says API 5xx.
 2. Logs Insights on the API log group:
@@ -276,7 +306,7 @@ fields @timestamp, request_id, route, status_code, order_id, duration_ms, except
 3. Take the `request_id` and find the trace. In the CloudWatch trace view, search by trace id or filter on the service name.
 4. Open the failing span. In this case the error is raised inside `api.create_order` before the DynamoDB write, so the span and its exception tell you exactly where the request died.
 
-Stop the timer when you can name the span and explain the cause. Record the time in `results/results-table-template.md`. Repeat it three times, and say whether you wrote the failure yourself. I did, so my number is biased.
+Stop the timer when you can name the span and explain the cause. Record the time in `results/results-table-template.md`. Capture the alarm in `ALARM` state as `results/screenshots/alarm-firing.png` and the failing span as `results/screenshots/failing-span.png`. Repeat it three times, and say whether you wrote the failure yourself. I did, so my number is biased.
 
 Recover:
 
@@ -288,12 +318,18 @@ Recover:
 
 The comparison that matters is structured logs without the layer versus structured logs with traces. Use the same load script, payload, concurrency, and request count.
 
+If you opened a new shell, export temporary credentials first:
+
+```bash
+eval "$(aws configure export-credentials --profile <name> --format env)"
+```
+
 ```bash
 terraform apply -var-file=structured.tfvars
-LABEL=structured-r1 REQUESTS=100 CONCURRENCY=10 ../scripts/load-test.sh
+LABEL=structured-r1 REQUESTS=100 CONCURRENCY=2 ../scripts/load-test.sh
 
 terraform apply -var-file=tracing.tfvars
-LABEL=tracing-r1 REQUESTS=100 CONCURRENCY=10 ../scripts/load-test.sh
+LABEL=tracing-r1 REQUESTS=100 CONCURRENCY=2 ../scripts/load-test.sh
 ```
 
 Run each three times and report the median. Cold starts need a separate method because normal load keeps containers warm. The nonce trick and the `Init Duration` query are in [results/README.md](results/README.md).
@@ -304,13 +340,15 @@ Do not claim the layer is free. It is not. The extra weight shows up in cold-sta
 
 Fill this from your run. The template in `results/results-table-template.md` has the full tables.
 
+Latency values are medians of three 100-request runs. The tracing p99 includes cold-start outliers because the load test had no warmup. Cold starts were not measured in this run.
+
 | What | Baseline | Structured | Traced |
 |------|----------|------------|--------|
-| p50 latency (ms) | `<fill>` | `<fill>` | `<fill>` |
-| p99 latency (ms) | `<fill>` | `<fill>` | `<fill>` |
-| p50 cold start (ms) | `<fill>` | `<fill>` | `<fill>` |
-| Trace has 3+ spans | n/a | n/a | `<yes/no>` |
-| Time from alarm to root cause | n/a | `<fill>` | `<fill>` |
+| p50 latency (ms) | 847.9 | 737.2 | 797.4 |
+| p99 latency (ms) | 1983.5 | 2655.8 | 4492.6 |
+| p50 cold start (ms) | not measured | not measured | not measured |
+| Trace has 3+ spans | n/a | n/a | yes |
+| Time from alarm to root cause | n/a | not recorded | not recorded |
 
 Screenshots to capture before publishing:
 
@@ -319,6 +357,8 @@ Screenshots to capture before publishing:
 | Plain log lines | `results/screenshots/baseline-logs.png` |
 | JSON log line and Logs Insights result | `results/screenshots/structured-logs.png` |
 | Trace timeline or service map | `results/screenshots/trace-timeline.png` |
+| DynamoDB span with `order.id` | `results/screenshots/dynamodb-span.png` |
+| Alarm firing on the injected failure | `results/screenshots/alarm-firing.png` |
 | Failing span with exception | `results/screenshots/failing-span.png` |
 
 ## What went wrong
@@ -326,6 +366,21 @@ Screenshots to capture before publishing:
 The first version of the baseline was not a baseline. The shared app always emitted JSON logs, so "before" and "after" looked almost the same and the logging step had nothing to prove. I added `LOG_FORMAT=plain` and rebuilt the plain formatter. The baseline now looks like the line at the top of this post.
 
 The other surprise is waiting for me in the run: the ADOT layer ARN has to match region, runtime, and architecture. If the layer is wrong, the function fails at init and the logs will not mention tracing at all. That is the first thing I will check if no spans appear.
+
+## Troubleshooting
+
+- **Load test throttles or returns 429/5xx:** the account Lambda concurrency quota is 5. Use `CONCURRENCY=2`, or request a quota increase before using 10.
+- **`terraform init` checksum mismatch after an interrupted download:** remove the partial provider cache and retry: `rm -rf .terraform && terraform init -backend=false`.
+- **Terraform says `No valid credential sources found` while `aws sts` works:** the profile likely uses `login_session` from `aws login`, which Terraform does not support. Export temporary credentials first: `eval "$(aws configure export-credentials --profile ops-era-tf --format env)"`. For a persistent fix, add a `credential_process` profile:
+  ```ini
+  [profile ops-era-tf-terraform]
+  credential_process = aws configure export-credentials --profile ops-era-tf --format process
+  region = eu-north-1
+  ```
+  then use `export AWS_PROFILE=ops-era-tf-terraform` for Terraform.
+- **`AccessDenied` for `xray:UpdateTraceSegmentDestination` in `us-east-1`:** wrong Region. Run Transaction Search in the project Region (`eu-north-1`); the project SCP blocks this action in `us-east-1`.
+- **Only Lambda segments, no `api.create_order`:** confirm Transaction Search in `eu-north-1` is `Destination: CloudWatchLogs`, wait about ten minutes, then check `tracing_enabled`, the layer ARN, and `AWS_LAMBDA_EXEC_WRAPPER`. At 1% indexing, a single trace may not appear; temporarily use 100%.
+- **`POST /orders` returns 500 after the failure drill:** expected. Re-apply `tracing.tfvars` or run `../scripts/recover.sh`.
 
 ## Preview and `VERIFY` notes
 
@@ -360,7 +415,7 @@ When you are finished, destroy the stack and check what is left:
 python3 ../../shared/scripts/cost_report.py --start 2026-12-01 --end 2026-12-08
 ```
 
-Transaction Search stays enabled for the whole account until you revert it:
+Transaction Search stays enabled in the project Region until you revert it:
 
 ```bash
 ../../shared/scripts/enable_transaction_search.sh --revert --region eu-north-1
@@ -373,8 +428,6 @@ Record the real spend in [cost.md](cost.md), including any shared or untagged re
 Plain logs tell you that something happened. Structured logs tell you what and for which request. Traces tell you where the time went and which call failed. You need all three, and each one is a configuration change here, not a rewrite.
 
 The part I keep coming back to is the request id. It is cheap to add, it survives every other tooling change, and it is the difference between a forty-minute guess and a two-minute lookup.
-
-Next in the series: [Find the regression](../post-02-find-the-regression/README.md), where a deploy makes the API slower without raising a single error.
 
 ## Definition of done
 

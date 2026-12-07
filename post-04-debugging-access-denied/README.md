@@ -44,5 +44,3 @@ post-04-debugging-access-denied/
 - [ ] Final policies are least privilege.
 - [ ] Suggested fixes reviewed, not pasted.
 - [ ] Cost recorded and resources destroyed.
-
-Next: [Where did this bill come from?](../post-05-cost-operations/README.md).

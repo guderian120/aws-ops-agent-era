@@ -1,16 +1,18 @@
 # Post 1 results: capture guide
 
-> **Status: no measurements captured yet.** This folder holds the method and
-> templates. Replace every `<fill>` with data from your own run, and state how
+> **Status: latency captured from three 100-request runs; cold starts were not measured, and `dynamodb-span.png` was not captured.**
+> Replace remaining `<fill>` values with data from your own run, and state how
 > you produced it.
+>
+> Troubleshooting: see [the Post 1 README](../README.md#troubleshooting).
 
 ## What to capture
 
 1. Default (baseline) log lines and a Logs Insights query result.
 2. Structured JSON log lines and the same query result.
-3. A trace timeline or service map with at least three spans across two services.
-4. A custom DynamoDB span with `order.id`.
-5. An alarm firing on the injected failure.
+3. A trace timeline or service map with at least three spans across two services: `results/screenshots/trace-timeline.png`.
+4. A custom DynamoDB span with `order.id`: `results/screenshots/dynamodb-span.png`.
+5. An alarm firing on the injected failure: `results/screenshots/alarm-firing.png`.
 6. Latency table: plain vs structured vs traced, at least 100 invocations each.
 7. Cold-start numbers for all three modes.
 8. Time from alarm to root cause in the failure test.
@@ -27,15 +29,17 @@ path. The plain-log baseline exists to show the "before" state.
 export API_URL="$(terraform -chdir=../infra output -raw api_url)"
 
 # Repeat each at least 3 times.
-LABEL=structured-r1 REQUESTS=100 CONCURRENCY=10 ../scripts/load-test.sh
-LABEL=structured-r2 REQUESTS=100 CONCURRENCY=10 ../scripts/load-test.sh
-LABEL=structured-r3 REQUESTS=100 CONCURRENCY=10 ../scripts/load-test.sh
+LABEL=structured-r1 REQUESTS=100 CONCURRENCY=2 ../scripts/load-test.sh
+LABEL=structured-r2 REQUESTS=100 CONCURRENCY=2 ../scripts/load-test.sh
+LABEL=structured-r3 REQUESTS=100 CONCURRENCY=2 ../scripts/load-test.sh
 
 # After enabling Transaction Search and applying tracing.tfvars:
-LABEL=tracing-r1 REQUESTS=100 CONCURRENCY=10 ../scripts/load-test.sh
-LABEL=tracing-r2 REQUESTS=100 CONCURRENCY=10 ../scripts/load-test.sh
-LABEL=tracing-r3 REQUESTS=100 CONCURRENCY=10 ../scripts/load-test.sh
+LABEL=tracing-r1 REQUESTS=100 CONCURRENCY=2 ../scripts/load-test.sh
+LABEL=tracing-r2 REQUESTS=100 CONCURRENCY=2 ../scripts/load-test.sh
+LABEL=tracing-r3 REQUESTS=100 CONCURRENCY=2 ../scripts/load-test.sh
 ```
+
+This project account has a Lambda concurrency quota of 5, so use `CONCURRENCY=2` unless you raise it.
 
 Record: region, date/time, Lambda memory size (512 MB default), runtime
 (`python3.12`), architecture (`x86_64`), and whether the runs were consecutive.
@@ -109,6 +113,7 @@ fields @timestamp, request_id, order_id, route, status_code
 
 ## Failure test method
 
+0. Make Terraform credentials available. If `ops-era-tf` uses `aws login`, run `eval "$(aws configure export-credentials --profile ops-era-tf --format env)"`; otherwise export `AWS_PROFILE=ops-era-tf`.
 1. Apply `failure.tfvars` (or run `../scripts/fail.sh`).
 2. Send enough requests to trip the 5xx alarm.
 3. Start the timer when the alarm notification arrives (or when the first 5xx is

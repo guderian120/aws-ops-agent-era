@@ -58,5 +58,3 @@ post-02-find-the-regression/
 - [ ] Overhead is measured.
 - [ ] Results repeated at least three times.
 - [ ] Cost recorded and resources destroyed.
-
-Next: [Debugging access denied](../post-04-debugging-access-denied/README.md).
