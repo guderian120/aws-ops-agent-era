@@ -239,7 +239,6 @@ A healthy trace has at least four spans across two services:
 | `lambda.invoke.enrich` | api | `api.create_order` | `faas.invoked_name`, `order.id` |
 | `enrich.order` | enrich | remote parent from `traceparent` | `order.id`, `enrich.strategy` |
 
-Capture the trace detail page as `results/screenshots/trace-timeline.png`. It must show the nested spans above, not just the top-level Lambda segments. Then open `dynamodb.put_item` and save its details panel, including `order.id`, as `results/screenshots/dynamodb-span.png`.
 
 ```mermaid
 sequenceDiagram
@@ -364,7 +363,6 @@ Screenshots to capture before publishing:
 
 The first version of the baseline was not a baseline. The shared app always emitted JSON logs, so "before" and "after" looked almost the same and the logging step had nothing to prove. I added `LOG_FORMAT=plain` and rebuilt the plain formatter. The baseline now looks like the line at the top of this post.
 
-The other surprise is waiting for me in the run: the ADOT layer ARN has to match region, runtime, and architecture. If the layer is wrong, the function fails at init and the logs will not mention tracing at all. That is the first thing I will check if no spans appear.
 
 ## Troubleshooting
 
@@ -391,11 +389,6 @@ These were checked against the AWS docs on 2026-12-03:
 - Transaction Search must be enabled before traces are accepted.
 - Collectorless ADOT with the Python SDK needs `OTEL_PYTHON_DISTRO=aws_distro` and `OTEL_PYTHON_CONFIGURATOR=aws_configurator`.
 
-Still `VERIFY` before publishing:
-
-- The layer versions in `infra/main.tf` are current. Re-check the ADOT layer table before publishing.
-- The console wording for the trace search screen, which changes.
-- The current Transaction Search pricing and free indexing allowance.
 
 Collectorless ADOT supports metrics and traces. It does not provide log summaries. Logs still go to CloudWatch Logs through the normal Lambda integration in this setup. Application Signals is deliberately off to avoid duplicate ingestion cost.
 
@@ -419,8 +412,6 @@ Transaction Search stays enabled in the project Region until you revert it:
 ```bash
 ../../shared/scripts/enable_transaction_search.sh --revert --region eu-north-1
 ```
-
-Record the real spend in [cost.md](cost.md), including any shared or untagged resources you could not attribute.
 
 ## Takeaways
 
