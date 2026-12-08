@@ -4,9 +4,7 @@ A seven-part, hands-on series about running AWS with telemetry, profiles, agents
 cost controls and guardrails. Every post is backed by a deployable Terraform
 stack plus scripts, and every number is meant to come from a real run.
 
-> **Repository status:** foundation and Post 1 infrastructure are implemented and
-> validated locally. Measurements and screenshots are captured when you deploy
-> into your own AWS account. Preview features are labelled and isolated.
+
 
 ## The series
 
@@ -20,30 +18,6 @@ stack plus scripts, and every number is meant to come from a real run.
 | 6 | [Guardrails and audit](post-06-guardrails-and-audit/README.md) | Can I prove compliance and auto-fix drift? | Scaffolded |
 | 7 | [Amazon Ergo on Bedrock](post-07-amazon-ergo/README.md) | Does a faster, cheaper model lower cost per task? | Scaffolded |
 
-Recommended publishing order: 1, 2, 4, 5, 3, 6, 7.
-
-## Architecture
-
-```mermaid
-flowchart LR
-  client[Client] -->|POST /orders\nGET /orders/{id}\nGET /orders?customer=| api[API Gateway\nHTTP API]
-  api --> fn[API Lambda\nPython 3.12]
-  fn -->|PutItem / GetItem / Query| ddb[(DynamoDB\norders + customer-index)]
-  fn -->|Invoke with trace context| enrich[Enrich Lambda\nsecond hop]
-  fn --> logs[CloudWatch Logs\nlogs + request id]
-  enrich --> logs
-  fn -. OTLP traces .-> cw[CloudWatch / Transaction Search]
-  enrich -. OTLP traces .-> cw
-```
-
-The same application code runs in three steps:
-
-- **Baseline**: plain text logs, no OpenTelemetry layer.
-- **Structured**: JSON logs with request id, no OpenTelemetry layer.
-- **Traced**: ADOT Lambda layer, OTLP traces, custom spans and attributes.
-
-The switches are Terraform configuration, not a code fork, so before and after
-results are comparable.
 
 ## Repository layout
 
