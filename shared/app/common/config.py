@@ -48,3 +48,8 @@ def max_page_size():
         return int(os.environ.get("MAX_PAGE_SIZE", "50"))
     except ValueError:
         return 50
+
+
+def read_strategy():
+    """Read path: query | batch | n_plus_one."""
+    return (os.environ.get("READ_STRATEGY") or "query").strip().lower()

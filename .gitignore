@@ -31,6 +31,9 @@ crash.*.log
 !structured.tfvars
 !tracing.tfvars
 !failure.tfvars
+!v1.tfvars
+!v2.tfvars
+!v3.tfvars
 
 # Generated Lambda packages
 shared/infra/modules/lambda_api/build/*.zip

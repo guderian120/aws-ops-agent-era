@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import api.handler as api_handler
 import enrich.handler as enrich_handler
+from common import db
 
 
 def api_event(method, path, body=None, query=None, request_id="req-test-1"):
@@ -82,6 +83,94 @@ class ReadOrderTests(unittest.TestCase):
     def test_unknown_route_returns_404(self):
         response = api_handler.lambda_handler(api_event("DELETE", "/orders/abc"), None)
         self.assertEqual(response["statusCode"], 404)
+
+
+class _FakeMeta:
+    def __init__(self, client):
+        self.client = client
+
+
+class _FakeClient:
+    def __init__(self, items_by_id):
+        self.items_by_id = items_by_id
+        self.batch_calls = []
+
+    def batch_get_item(self, RequestItems):
+        self.batch_calls.append(RequestItems)
+        table_name = next(iter(RequestItems))
+        keys = RequestItems[table_name]["Keys"]
+        return {
+            "Responses": {
+                table_name: [
+                    self.items_by_id[key["id"]]
+                    for key in keys
+                    if key["id"] in self.items_by_id
+                ]
+            }
+        }
+
+
+class _FakeTable:
+    def __init__(self, items):
+        self.items = items
+        self.query_calls = 0
+        self.get_calls = []
+        self.meta = _FakeMeta(_FakeClient({item["id"]: item for item in items}))
+
+    def query(self, **kwargs):
+        self.query_calls += 1
+        limit = kwargs.get("Limit", len(self.items))
+        return {"Items": self.items[:limit]}
+
+    def get_item(self, Key):
+        self.get_calls.append(Key)
+        for item in self.items:
+            if item["id"] == Key["id"]:
+                return {"Item": item}
+        return {}
+
+
+class ReadStrategyTests(unittest.TestCase):
+    items = [
+        {"id": "a", "customer": "cust-1"},
+        {"id": "b", "customer": "cust-1"},
+    ]
+
+    @patch.dict(os.environ, {"READ_STRATEGY": "batch"}, clear=False)
+    @patch("common.db._table")
+    def test_batch_read_uses_one_batch_call(self, table):
+        fake = _FakeTable(self.items)
+        table.return_value = fake
+
+        result = db.list_orders("cust-1")
+
+        self.assertEqual([item["id"] for item in result], ["a", "b"])
+        self.assertEqual(len(fake.meta.client.batch_calls), 1)
+        self.assertEqual(fake.get_calls, [])
+
+    @patch.dict(os.environ, {"READ_STRATEGY": "n_plus_one"}, clear=False)
+    @patch("common.db._table")
+    def test_n_plus_one_read_fetches_each_order(self, table):
+        fake = _FakeTable(self.items)
+        table.return_value = fake
+
+        result = db.list_orders("cust-1")
+
+        self.assertEqual([item["id"] for item in result], ["a", "b"])
+        self.assertEqual(fake.get_calls, [{"id": "a"}, {"id": "b"}])
+        self.assertEqual(fake.meta.client.batch_calls, [])
+
+    @patch.dict(os.environ, {"READ_STRATEGY": "query"}, clear=False)
+    @patch("common.db._table")
+    def test_query_read_returns_items_directly(self, table):
+        fake = _FakeTable(self.items)
+        table.return_value = fake
+
+        result = db.list_orders("cust-1")
+
+        self.assertEqual([item["id"] for item in result], ["a", "b"])
+        self.assertEqual(fake.query_calls, 1)
+        self.assertEqual(fake.get_calls, [])
 
 
 class EnrichTests(unittest.TestCase):

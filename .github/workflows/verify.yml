@@ -34,5 +34,11 @@ jobs:
       - name: Validate the Post 1 root module
         run: terraform -chdir=post-01-instrument-from-zero/infra validate
 
+      - name: Initialize the Post 2 root module
+        run: terraform -chdir=post-02-find-the-regression/infra init -backend=false
+
+      - name: Validate the Post 2 root module
+        run: terraform -chdir=post-02-find-the-regression/infra validate
+
       - name: Run the shared app unit tests
         run: PYTHONPATH=shared/app python3 -m unittest discover -s shared/app/tests -v

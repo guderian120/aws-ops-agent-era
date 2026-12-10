@@ -4,16 +4,17 @@ A seven-part, hands-on series about running AWS with telemetry, profiles, agents
 cost controls and guardrails. Every post is backed by a deployable Terraform
 stack plus scripts, and every number is meant to come from a real run.
 
-> **Repository status:** foundation and Post 1 infrastructure are implemented and
-> validated locally. Measurements and screenshots are captured when you deploy
-> into your own AWS account. Preview features are labelled and isolated.
+> **Repository status:** foundation, Post 1, and Post 2 infrastructure are
+> implemented and validated locally. Measurements and screenshots are captured
+> when you deploy into your own AWS account. Preview features are labelled and
+> isolated.
 
 ## The series
 
 | # | Post | Core question | Status |
 |---|------|---------------|--------|
 | 1 | [Instrument from zero](post-01-instrument-from-zero/README.md) | Can I follow one request across logs, metrics and traces? | Infra + app ready |
-| 2 | [Find the regression](post-02-find-the-regression/README.md) | Can I locate a slow function after a bad deploy? | Scaffolded |
+| 2 | [Find the regression](post-02-find-the-regression/README.md) | Can I locate a slow function after a bad deploy? | Infra + app ready |
 | 3 | [Ops Agent vs you](post-03-ops-agent-vs-you/README.md) | Is an AI ops agent faster or more accurate than me? | Scaffolded |
 | 4 | [Debugging access denied](post-04-debugging-access-denied/README.md) | How much time does Access Troubleshooter save? | Scaffolded |
 | 5 | [Cost operations](post-05-cost-operations/README.md) | Where did this bill come from? | Scaffolded |
@@ -60,7 +61,14 @@ aws-ops-agent-era/
     scripts/              # load-test, fail, recover, teardown wrappers
     results/              # methodology, CSV templates, captured evidence
     cost.md               # pricing model + measured cost table
-  post-02 ... post-06/    # scaffolds, filled in phase by phase
+  post-02-find-the-regression/
+    README.md             # the post draft
+    infra/                # Terraform root + v1/v2/v3 tfvars
+    app/                  # notes on the shared app and read strategies
+    scripts/              # seed, load-test, py-spy profile, teardown wrappers
+    results/              # methodology, CSV templates, captured evidence
+    cost.md               # pricing model + measured cost table
+  post-03 ... post-06/    # scaffolds, filled in phase by phase
   SESSION-STATE.md        # implementation handoff notes
 ```
 
@@ -92,7 +100,7 @@ The examples use the `eu-north-1` project Region. Confirm your selected Region i
 make test
 make init-post1
 make validate-post1
-make preflight PROFILE=ops-era REGION=eu-north-1
+make preflight PROFILE=ops-era-tf REGION=eu-north-1
 
 # 2. Edit the gitignored terraform.tfvars (owner, email, region, budget)
 cd post-01-instrument-from-zero/infra
@@ -123,6 +131,40 @@ terraform apply -var-file=tracing.tfvars
 # 7. Cost and cleanup
 python3 ../../shared/scripts/cost_report.py
 ../../shared/scripts/teardown.sh ../../post-01-instrument-from-zero --tfvars tracing.tfvars
+```
+
+## Quickstart (Post 2)
+
+```bash
+# Terraform does not read `login_session` profiles. Export temporary creds.
+eval "$(aws configure export-credentials --profile ops-era-tf --format env)"
+
+cp post-02-find-the-regression/infra/terraform.tfvars.example \
+  post-02-find-the-regression/infra/terraform.tfvars
+$EDITOR post-02-find-the-regression/infra/terraform.tfvars
+
+make init-post2
+make validate-post2
+
+# v1: fast batch read
+make apply-post2-v1
+export API_URL="$(terraform -chdir=post-02-find-the-regression/infra output -raw api_url)"
+make seed-post2
+make load-post2-v1
+
+# v2: the N+1 regression
+make apply-post2-v2
+make load-post2-v2
+
+# Profiles is preview and has no Lambda support; this is a local py-spy fallback.
+pip install --user py-spy
+make profile-post2
+
+# v3: batch restored
+make apply-post2-v3
+make load-post2-v3
+
+make destroy-post2
 ```
 
 ## Measurements policy
