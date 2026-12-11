@@ -22,7 +22,7 @@ credentials
 *.tfplan.*
 crash.log
 crash.*.log
-
+dep_seq
 # Local values (real email, account-specific settings).
 # The scenario files below are safe to commit.
 *.tfvars

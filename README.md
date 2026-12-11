@@ -4,17 +4,18 @@ A seven-part, hands-on series about running AWS with telemetry, profiles, agents
 cost controls and guardrails. Every post is backed by a deployable Terraform
 stack plus scripts, and every number is meant to come from a real run.
 
-> **Repository status:** foundation, Post 1, and Post 2 infrastructure are
-> implemented and validated locally. Measurements and screenshots are captured
-> when you deploy into your own AWS account. Preview features are labelled and
+> **Repository status:** Post 1 is complete. Post 2's infrastructure and app are
+> implemented, validated, smoke-deployed, and torn down; its final measurements
+> and screenshots are still pending. Posts 3-7 are scaffolds. Every number in the
+> series is meant to come from a real run, and preview features are labelled and
 > isolated.
 
 ## The series
 
 | # | Post | Core question | Status |
 |---|------|---------------|--------|
-| 1 | [Instrument from zero](post-01-instrument-from-zero/README.md) | Can I follow one request across logs, metrics and traces? | Infra + app ready |
-| 2 | [Find the regression](post-02-find-the-regression/README.md) | Can I locate a slow function after a bad deploy? | Infra + app ready |
+| 1 | [Instrument from zero](post-01-instrument-from-zero/README.md) | Can I follow one request across logs, metrics and traces? | Complete |
+| 2 | [Find the regression](post-02-find-the-regression/README.md) | Can I locate a slow function after a bad deploy? | Infra + app ready; capture pending |
 | 3 | [Ops Agent vs you](post-03-ops-agent-vs-you/README.md) | Is an AI ops agent faster or more accurate than me? | Scaffolded |
 | 4 | [Debugging access denied](post-04-debugging-access-denied/README.md) | How much time does Access Troubleshooter save? | Scaffolded |
 | 5 | [Cost operations](post-05-cost-operations/README.md) | Where did this bill come from? | Scaffolded |
@@ -46,6 +47,9 @@ The same application code runs in three steps:
 The switches are Terraform configuration, not a code fork, so before and after
 results are comparable.
 
+Post 2 adds a second axis: `READ_STRATEGY=batch|n_plus_one` changes the DynamoDB
+read path without changing the API response.
+
 ## Repository layout
 
 ```
@@ -68,7 +72,7 @@ aws-ops-agent-era/
     scripts/              # seed, load-test, py-spy profile, teardown wrappers
     results/              # methodology, CSV templates, captured evidence
     cost.md               # pricing model + measured cost table
-  post-03 ... post-06/    # scaffolds, filled in phase by phase
+  post-03 ... post-07/    # scaffolds, filled in phase by phase
   SESSION-STATE.md        # implementation handoff notes
 ```
 
@@ -133,7 +137,9 @@ python3 ../../shared/scripts/cost_report.py
 ../../shared/scripts/teardown.sh ../../post-01-instrument-from-zero --tfvars tracing.tfvars
 ```
 
-## Quickstart (Post 2)
+## Quickstart (Post 2: run and capture)
+
+The full checklist is in [Post 2 results](post-02-find-the-regression/results/README.md).
 
 ```bash
 # Terraform does not read `login_session` profiles. Export temporary creds.
@@ -145,26 +151,55 @@ $EDITOR post-02-find-the-regression/infra/terraform.tfvars
 
 make init-post2
 make validate-post2
+./shared/scripts/enable_transaction_search.sh \
+  --apply --region eu-north-1 --index-percentage 100
 
 # v1: fast batch read
 make apply-post2-v1
 export API_URL="$(terraform -chdir=post-02-find-the-regression/infra output -raw api_url)"
 make seed-post2
-make load-post2-v1
+LABEL=v1-r1 make load-post2-v1
+LABEL=v1-r2 make load-post2-v1
+LABEL=v1-r3 make load-post2-v1
 
 # v2: the N+1 regression
 make apply-post2-v2
-make load-post2-v2
-
-# Profiles is preview and has no Lambda support; this is a local py-spy fallback.
-pip install --user py-spy
-make profile-post2
+LABEL=v2-r1 make load-post2-v2
+LABEL=v2-r2 make load-post2-v2
+LABEL=v2-r3 make load-post2-v2
 
 # v3: batch restored
 make apply-post2-v3
-make load-post2-v3
+LABEL=v3-r1 make load-post2-v3
+LABEL=v3-r2 make load-post2-v3
+LABEL=v3-r3 make load-post2-v3
 
+# Profiles is preview and has no Lambda support; this is a local py-spy fallback.
+pip install --user py-spy
+READ_STRATEGY=batch make profile-post2
+READ_STRATEGY=n_plus_one make profile-post2
+```
+
+Capture the dashboard after each phase, and the traces once spans appear:
+
+- `v1-dashboard.png`, `v2-dashboard.png`, and `v3-dashboard-recovery.png` from
+  CloudWatch > Dashboards > `ops-era-post02-observability`.
+- `v2-logs-200s.png` from the API Lambda log group.
+- `v1-trace-batch.png`, `v2-trace-n-plus-one.png`, and
+  `v3-trace-batch-restored.png` from CloudWatch > X-Ray traces > Traces.
+- `v2-trace-getitem-zoom.png` showing the repeated `dynamodb.get_item` spans.
+- `v1-flamegraph-batch.png` and `v2-flamegraph-n-plus-one.png` from the SVGs in
+  `post-02-find-the-regression/results/`.
+- `latency-v1-v2-v3.png` built from the CSVs.
+
+Spans can take about 10 minutes to appear. Confirm Transaction Search is
+`CloudWatchLogs`, then clean up:
+
+```bash
 make destroy-post2
+./shared/scripts/enable_transaction_search.sh \
+  --revert --region eu-north-1 --yes
+python3 shared/scripts/cost_report.py
 ```
 
 ## Measurements policy
