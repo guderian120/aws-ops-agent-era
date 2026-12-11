@@ -55,8 +55,6 @@ def list_orders(customer, limit=None):
 
 
 def _list_orders_query(customer, limit):
-    from boto3.dynamodb.conditions import Key
-
     with tracing.span(
         "dynamodb.query",
         {
@@ -67,15 +65,14 @@ def _list_orders_query(customer, limit):
     ):
         response = _table().query(
             IndexName="customer-index",
-            KeyConditionExpression=Key("customer").eq(customer),
+            KeyConditionExpression="customer = :customer",
+            ExpressionAttributeValues={":customer": customer},
             Limit=limit,
         )
     return response.get("Items", [])
 
 
 def _query_order_ids(customer, limit):
-    from boto3.dynamodb.conditions import Key
-
     with tracing.span(
         "dynamodb.query",
         {
@@ -87,7 +84,8 @@ def _query_order_ids(customer, limit):
     ):
         response = _table().query(
             IndexName="customer-index",
-            KeyConditionExpression=Key("customer").eq(customer),
+            KeyConditionExpression="customer = :customer",
+            ExpressionAttributeValues={":customer": customer},
             ProjectionExpression="id",
             Limit=limit,
         )
