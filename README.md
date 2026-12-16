@@ -4,18 +4,18 @@ A seven-part, hands-on series about running AWS with telemetry, profiles, agents
 cost controls and guardrails. Every post is backed by a deployable Terraform
 stack plus scripts, and every number is meant to come from a real run.
 
-> **Repository status:** Post 1 is complete. Post 2's infrastructure and app are
-> implemented, validated, smoke-deployed, and torn down; its final measurements
-> and screenshots are still pending. Posts 3-7 are scaffolds. Every number in the
-> series is meant to come from a real run, and preview features are labelled and
-> isolated.
+> **Repository status:** Posts 1 and 2 are complete. Post 2 has three clean
+> latency runs per version, trace evidence, local fallback profiles, captured
+> screenshots, and a recorded teardown/cost check. Posts 3-7 are scaffolds. Every
+> number in the series is meant to come from a real run, and preview features are
+> labelled and isolated.
 
 ## The series
 
 | # | Post | Core question | Status |
 |---|------|---------------|--------|
 | 1 | [Instrument from zero](post-01-instrument-from-zero/README.md) | Can I follow one request across logs, metrics and traces? | Complete |
-| 2 | [Find the regression](post-02-find-the-regression/README.md) | Can I locate a slow function after a bad deploy? | Infra + app ready; capture pending |
+| 2 | [Find the regression](post-02-find-the-regression/README.md) | Can I locate a slow function after a bad deploy? | Complete |
 | 3 | [Ops Agent vs you](post-03-ops-agent-vs-you/README.md) | Is an AI ops agent faster or more accurate than me? | Scaffolded |
 | 4 | [Debugging access denied](post-04-debugging-access-denied/README.md) | How much time does Access Troubleshooter save? | Scaffolded |
 | 5 | [Cost operations](post-05-cost-operations/README.md) | Where did this bill come from? | Scaffolded |
@@ -185,11 +185,13 @@ Capture the dashboard after each phase, and the traces once spans appear:
 - `v1-dashboard.png`, `v2-dashboard.png`, and `v3-dashboard-recovery.png` from
   CloudWatch > Dashboards > `ops-era-post02-observability`.
 - `v2-logs-200s.png` from the API Lambda log group.
-- `v1-trace-batch.png`, `v2-trace-n-plus-one.png`, and
-  `v3-trace-batch-restored.png` from CloudWatch > X-Ray traces > Traces.
-- `v2-trace-getitem-zoom.png` showing the repeated `dynamodb.get_item` spans.
-- `v1-flamegraph-batch.png` and `v2-flamegraph-n-plus-one.png` from the SVGs in
-  `post-02-find-the-regression/results/`.
+- `v1-trace-batch.png` and `v3-trace-batch-restored.png` from CloudWatch >
+  X-Ray traces > Traces.
+- `v2-trace-getitem-zoom.png` showing the repeated `GetItem` spans. The full
+  unzoomed v2 trace was not saved separately; trace IDs and segment counts are
+  in `results/README.md`.
+- `flamegraph-batch.svg` and `flamegraph-n_plus_one.svg` in
+  `post-02-find-the-regression/results/screenshots/`.
 - `latency-v1-v2-v3.png` built from the CSVs.
 
 Spans can take about 10 minutes to appear. Confirm Transaction Search is

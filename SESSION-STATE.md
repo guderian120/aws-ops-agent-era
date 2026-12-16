@@ -1,6 +1,6 @@
 # Session state: Operating AWS in the Agent Era
 
-Last updated: 2026-12-08 (Post 1 closed out, Post 2 infra/app built, teardown verified)
+Last updated: 2026-12-16 (Posts 1 and 2 complete; Post 2 measured, captured, and torn down)
 
 Use this file to resume work. It records decisions, what is done, what was
 verified against live AWS, and the exact next steps.
@@ -59,17 +59,27 @@ verified against live AWS, and the exact next steps.
 - `shared/app/tests/test_handlers.py` covers query, batch, and N+1.
 - Scripts: `seed.sh`, `load-test.sh`, `profile-local.sh` (py-spy), `profile_once.py`,
   and `teardown.sh`.
-- Post 2 README, results template, and cost template updated.
+- Post 2 README, results, and cost files are final; root README marks Post 2 complete.
 - CloudWatch Profiles verified as preview with **no supported Lambda profiler**.
   Post 2 uses local `py-spy` and labels it as the fallback.
 - Terraform validate passes for Post 2 (run it alone; under memory pressure the
   provider can transiently fail to report its schema).
-- Post 2 smoke run on 2026-12-08: v1/v2 deployed, 500 orders seeded, but local
-  network SSL/timeouts invalidated the load samples. Stack destroyed; Transaction
-  Search reverted to X-Ray. Tagged and account spend for the period: `$0.00`.
+- Post 2 clean measurement runs on 2026-12-15/16 UTC:
+  - 500 orders; 100 requests at concurrency 2, except `v2-r3` at 50 requests.
+  - Median p50: v1 `1315.6 ms`, v2 `6961.3 ms` (5.3x), v3 `1271.2 ms`.
+  - X-Ray: v1/v3 have 6 DynamoDB spans; v2 has 501 (1 Query + 500 GetItem).
+  - Local `py-spy` flame graphs saved for batch and N+1; SVGs under results/screenshots/.
+- Post 2 captured evidence is in `post-02-find-the-regression/results/screenshots/`.
+  The full unzoomed v2 trace was not saved separately; the zoomed view and trace
+  IDs/segment counts are recorded. Local profiling stalled during the N+1 rerun;
+  the saved N+1 SVG contains the `_list_orders_n_plus_one` / `get_order` frames.
+- Post 2 stack destroyed on 2026-12-16 (21 resources); no `ops-era-post02`
+  Lambda, table, alarm, dashboard, or log group remains. Transaction Search
+  reverted to `XRay` (`ACTIVE`). Cost Explorer reported `$0.00` for the reported
+  days (2026-12-14 to 2026-12-15; 2026-12-16 was still inside the lag window).
 
 ### Root docs
-- Root README marks Post 2 as `Infra + app ready` and includes a Post 2 quickstart.
+- Root README marks Post 2 as `Complete` and includes a Post 2 quickstart.
 - Makefile has `init-post2`, `validate-post2`, v1/v2/v3 plan/apply, seed, load,
   profile, and teardown targets.
 - `.gitignore` allows `v1.tfvars`, `v2.tfvars`, and `v3.tfvars` while keeping the
@@ -79,8 +89,8 @@ verified against live AWS, and the exact next steps.
 
 - OTLP traces endpoint: `https://xray.<region>.amazonaws.com/v1/traces`.
 - Transaction Search must be enabled before traces are accepted.
-- Transaction Search was reverted to `XRay`; status was `PENDING` when checked.
-  Confirm it reaches `ACTIVE`.
+- Transaction Search was reverted to `XRay` on 2026-12-16; status confirmed
+  `ACTIVE`.
 - ADOT Lambda layer used: `AWSOpenTelemetryDistroPython:30` in `eu-north-1`.
 - CloudWatch Profiles: no Lambda profiler and no AWS CLI command. Requires AWS
   MCP or console access for supported compute types.
@@ -88,40 +98,29 @@ verified against live AWS, and the exact next steps.
 
 ## Remaining work (in order)
 
-1. **Retry Post 2 measurements on a stable connection**
-   - Run `aws login`; export credentials for Terraform.
-   - Use the existing `terraform.tfvars` and `v1/v2/v3.tfvars` (page size 500).
-   - Apply v1, seed 500 orders, run three load tests.
-   - Apply v2, run three load tests, capture a trace with repeated
-     `dynamodb.get_item` spans, and record a `py-spy` flame graph.
-   - Apply v3, run three load tests, then fill `results/README.md` and `cost.md`.
-   - If the local network is still unreliable, add or use an in-AWS load
-     generator instead of trusting local timings.
-   - Destroy the stack and revert Transaction Search indexing.
-
-2. **Implement Post 4**
+1. **Implement Post 4**
    - Five IAM scenario modules, scripts, timing harness, least-privilege fixes.
 
-3. **Implement Post 5**
+2. **Implement Post 5**
    - Tags, budget, anomaly monitor, optional Bedrock call, spike script,
      cost-per-request calculator.
 
-4. **Implement Post 3**
+3. **Implement Post 3**
    - Three incident scenarios, inject/revert scripts, scoring harness, Ops Agent
      setup docs.
 
-5. **Implement Post 6**
+4. **Implement Post 6**
    - Config recorder, rules or conformance pack, remediation, CloudTrail.
 
-6. **Implement Post 7**
+5. **Implement Post 7**
    - Triage Lambda, Bedrock Converse call, inference profile config, IAM,
      structured output, fixture set, eval, prompt caching, cost calculator.
 
-7. **Final verification and publish checklist**
+6. **Final verification and publish checklist**
    - `make verify`, relative link check, no secrets or real emails, preview
      labels, cost and teardown steps.
 
-8. **Push to GitHub**
+7. **Push to GitHub**
    - Remote: `https://github.com/guderian120/aws-ops-agent-era.git`.
    - Push still needs GitHub authentication in this environment.
 

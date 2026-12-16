@@ -30,6 +30,7 @@ fi
 export AWS_REGION AWS_DEFAULT_REGION="${AWS_REGION}"
 export ORDERS_TABLE_NAME="${ORDERS_TABLE_NAME:-$(terraform -chdir="${INFRA_DIR}" output -raw orders_table_name)}"
 export READ_STRATEGY="${READ_STRATEGY:-n_plus_one}"
+export MAX_PAGE_SIZE="${MAX_PAGE_SIZE:-500}"
 export CUSTOMER="${CUSTOMER:-cust-regression}"
 export PROFILE_ITERATIONS="${PROFILE_ITERATIONS:-20}"
 export PYTHONPATH="${REPO_ROOT}/shared/app"

@@ -1,14 +1,15 @@
 # Post 2 cost
 
-> Measured cost: `$0.00` tagged and `$0.00` whole account for 2026-12-01 to
-> 2026-12-09. A short smoke run was deployed and destroyed; local network errors
-> invalidated the latency samples, so no performance numbers are published yet.
+> Measured cost: `$0.00` tagged and `$0.00` whole account for the reported days
+> (2026-12-14 to 2026-12-15). The final load runs happened on 2026-12-16 UTC, which
+> was still inside the Cost Explorer lag window at query time. The Post 2 stack
+> was destroyed and Transaction Search was reverted to X-Ray on 2026-12-16.
 
 ## What can charge
 
 | Service | Cost driver |
 |---------|-------------|
-| Lambda | Invocations and GB-seconds for v1, v2, v3 load tests |
+| Lambda | Invocations and GB-seconds for v1, v2, v3 load tests and seeding |
 | CloudWatch Transaction Search / X-Ray | Span ingestion and indexing |
 | CloudWatch Logs | Log ingestion and storage |
 | DynamoDB | Reads. v2 is deliberately read-heavy |
@@ -35,16 +36,25 @@ mark it `VERIFY`.
 
 ## Measured cost
 
+Query run on 2026-12-16:
+
+```bash
+python3 shared/scripts/cost_report.py --start 2026-12-14 --end 2026-12-17
+python3 shared/scripts/cost_report.py --start 2026-12-14 --end 2026-12-17 \
+  --no-tag-filter
+```
+
 | Item | Value | Source |
 |------|-------|--------|
-| Period | 2026-12-01 to 2026-12-09 | Cost Explorer |
+| Period queried | 2026-12-14 to 2026-12-16 (end exclusive) | Cost Explorer |
 | Tagged spend | `$0.00` | `shared/scripts/cost_report.py` |
+| Whole-account spend | `$0.00` for 2026-12-14 and 2026-12-15 groups | `--no-tag-filter` |
 | Profiling cost | `local py-spy; no AWS charge` | local run |
-| Total | `$0.00` | `cost_report.py --no-tag-filter` |
+| Recorded load-test requests | 850 (300 v1, 250 v2, 300 v3) | CSVs in `results/` |
+| Teardown | 21 Terraform resources destroyed | `terraform destroy` |
+| Transaction Search | Reverted to X-Ray; resource policy removed | `enable_transaction_search.sh --revert` |
 
-A tagged `$0.00` result is not proof the run was free. Credits, free tier, and
-Cost Explorer lag can all hide a small charge. The smoke run was destroyed
-before the report, and the account total still showed `$0.00` for the period.
-
-Record the number of invocations per version, because v2's N+1 reads change both
-DynamoDB and Lambda cost.
+Cost Explorer returned no `2026-12-16` group yet. A `$0.00` result is not proof
+the run was free: credits, free tier, and reporting lag can hide a small charge.
+The v2 N+1 path is the main thing to watch: every list request adds roughly 500
+DynamoDB reads.
