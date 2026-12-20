@@ -11,15 +11,15 @@
 #
 # Usage:
 #   shared/scripts/enable_transaction_search.sh --status
-#   shared/scripts/enable_transaction_search.sh --apply --region us-east-1 --index-percentage 1
-#   shared/scripts/enable_transaction_search.sh --revert --region us-east-1
+#   shared/scripts/enable_transaction_search.sh --apply --region eu-north-1 --index-percentage 1
+#   shared/scripts/enable_transaction_search.sh --revert --region eu-north-1
 #
 # Requires: awscli v2, jq-free (uses python3 for JSON), and IAM permissions for
 # the actions listed in the Transaction Search getting-started docs.
 #
 set -euo pipefail
 
-REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-eu-north-1}}"
 INDEX_PERCENTAGE="1"
 ACTION="status"
 ASSUME_YES=0
@@ -101,9 +101,17 @@ PY
     --region "${REGION}"
 
   echo "2/3 Switching trace segment destination to CloudWatchLogs..."
-  aws xray update-trace-segment-destination \
+  local destination_output
+  if ! destination_output="$(aws xray update-trace-segment-destination \
     --destination CloudWatchLogs \
-    --region "${REGION}"
+    --region "${REGION}" 2>&1)"; then
+    if [[ "${destination_output}" == *"already set to CloudWatchLogs"* ]]; then
+      echo "Destination is already CloudWatchLogs."
+    else
+      echo "${destination_output}" >&2
+      exit 1
+    fi
+  fi
 
   echo "3/3 Indexing ${INDEX_PERCENTAGE}% of spans..."
   aws xray update-indexing-rule \

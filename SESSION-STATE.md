@@ -1,175 +1,138 @@
 # Session state: Operating AWS in the Agent Era
 
-Last updated: 2026-12-05 (Post 7 scaffold)
+Last updated: 2026-12-16 (Posts 1 and 2 complete; Post 2 measured, captured, and torn down)
 
-Use this file to resume work. It records decisions, what is done, what is
-verified against live AWS docs, and the exact next steps.
-
----
+Use this file to resume work. It records decisions, what is done, what was
+verified against live AWS, and the exact next steps.
 
 ## Decisions locked in
 
 - **IaC:** Terraform (`>= 1.6`, AWS provider `~> 5.0`, archive `~> 2.4`).
 - **Runtime:** Python 3.12 Lambda.
 - **API:** API Gateway HTTP API (payload v2) + two Lambdas + DynamoDB.
-- **Second hop:** `enrich` Lambda invoked synchronously, with W3C trace headers forwarded.
-- **Deployment mode:** build offline / deploy-ready. **No AWS credentials were available** in this environment, so no resources were created and no measurements were captured.
-- **Measurements policy:** never fabricate numbers. `results/` files must be populated from a real run.
+- **Second hop:** `enrich` Lambda invoked synchronously, W3C trace headers forwarded.
+- **AWS experience:** new AWS experience, project-based account.
+- **Selected Region:** `eu-north-1`.
+- **AWS account:** `924988616080`, role `AccountFullAccessRole`.
+- **AWS profile:** `ops-era-tf` for the AWS CLI.
+- **Measurements policy:** never fabricate numbers. `results/` files must come from a real run.
 
 ## Environment observed
 
 - Working dir: `/mnt/c/Users/AndyAmponsah/CBUILDER/aws-ops-agent-era`
-- Terraform 1.15.6, Node 22, Python 3.14 local, AWS CLI 2.31, Docker available.
-- `aws sts get-caller-identity` fails: no credentials configured.
-- `boto3` present locally; `pytest`, `moto`, `opentelemetry` NOT present locally.
-- `terraform init` works (provider downloads are slow: ~3-4 min).
-
----
+- Terraform 1.15.6, Python 3.14 local, AWS CLI 2.43.3.
+- `ops-era-tf` uses `login_session` in `~/.aws/config`, not `credential_process`.
+  Terraform cannot read `login_session`; export temporary credentials first:
+  `eval "$(aws configure export-credentials --profile ops-era-tf --format env)"`.
+- The AWS login session expired on 2026-12-08. Run `aws login` before the next
+  AWS or Terraform plan/apply.
+- Unit tests: 12/12 pass with
+  `PYTHONPATH=shared/app python3 -m unittest discover -s shared/app/tests -v`.
 
 ## Completed
 
-### Repo scaffold
-- Directory tree for `shared/` and all seven post folders.
-- `.gitignore` (ignores state, zips, `__pycache__`, local `terraform.tfvars`).
+### Post 1
+- Terraform root, shared modules, app, scripts, and post draft are implemented.
+- Baseline, structured, traced, and failure runs completed.
+- Latency medians: baseline p50 `847.9` / p99 `1983.5`; structured `737.2` /
+  `2655.8`; traced `797.4` / `4492.6` ms.
+- Failure drill completed: `ops-era-post01-api-5xx` reached `ALARM`,
+  `FAIL_MODE=error`, and `failure-r1.csv` has 60 requests all `500`.
+- Screenshots captured: `trace-timeline.png`, `alarm-firing.png`,
+  `failing-span.png`, `dashboard.png`.
+- Post 1 stack destroyed and verified gone: no Lambda, DynamoDB, HTTP API, or
+  Lambda log groups.
+- `cost.md` records tagged spend `$0.00` and whole-account `$0.00`, with the
+  caveat that credits/free tier/Cost Explorer lag can hide a small charge.
+- `dynamodb-span.png` is missing. It cannot be recaptured without redeploying
+  Post 1; `results/README.md` records the gap.
+- Cold starts were skipped by user decision; failure time-to-root-cause was not
+  recorded.
 
-### Shared application (`shared/app/`)
-- `api/handler.py`: routes `POST /orders`, `GET /orders/{id}`, `GET /orders?customer=`.
-- `enrich/handler.py`: second-hop Lambda.
-- `common/config.py`: env config, failure-injection switch.
-- `common/logging_utils.py`: JSON structured logging + request id.
-- `common/tracing.py`: OTel wrappers that no-op when the layer is absent; trace-context propagation.
-- `common/db.py`: DynamoDB put/get/query, each wrapped in a span with `order.id`.
-- `common/aws_clients.py`: lazy cached boto3 clients.
-- `tests/test_handlers.py`: 9 unittest cases (stdlib only).
-- `requirements.txt`: documents that boto3/OTel come from the runtime/layer.
+### Post 2
+- Terraform root: `post-02-find-the-regression/infra/` with shared modules,
+  `READ_STRATEGY`, v1/v2/v3 tfvars, outputs, and budget/alarms.
+- Shared app read paths:
+  - `query`: one customer-index query returning full items.
+  - `batch`: query ids, then `BatchGetItem` in 100-key chunks.
+  - `n_plus_one`: query ids, then one `GetItem` per order.
+- `shared/app/tests/test_handlers.py` covers query, batch, and N+1.
+- Scripts: `seed.sh`, `load-test.sh`, `profile-local.sh` (py-spy), `profile_once.py`,
+  and `teardown.sh`.
+- Post 2 README, results, and cost files are final; root README marks Post 2 complete.
+- CloudWatch Profiles verified as preview with **no supported Lambda profiler**.
+  Post 2 uses local `py-spy` and labels it as the fallback.
+- Terraform validate passes for Post 2 (run it alone; under memory pressure the
+  provider can transiently fail to report its schema).
+- Post 2 clean measurement runs on 2026-12-15/16 UTC:
+  - 500 orders; 100 requests at concurrency 2, except `v2-r3` at 50 requests.
+  - Median p50: v1 `1315.6 ms`, v2 `6961.3 ms` (5.3x), v3 `1271.2 ms`.
+  - X-Ray: v1/v3 have 6 DynamoDB spans; v2 has 501 (1 Query + 500 GetItem).
+  - Local `py-spy` flame graphs saved for batch and N+1; SVGs under results/screenshots/.
+- Post 2 captured evidence is in `post-02-find-the-regression/results/screenshots/`.
+  The full unzoomed v2 trace was not saved separately; the zoomed view and trace
+  IDs/segment counts are recorded. Local profiling stalled during the N+1 rerun;
+  the saved N+1 SVG contains the `_list_orders_n_plus_one` / `get_order` frames.
+- Post 2 stack destroyed on 2026-12-16 (21 resources); no `ops-era-post02`
+  Lambda, table, alarm, dashboard, or log group remains. Transaction Search
+  reverted to `XRay` (`ACTIVE`). Cost Explorer reported `$0.00` for the reported
+  days (2026-12-14 to 2026-12-15; 2026-12-16 was still inside the lag window).
 
-**Status:** 9/9 tests pass.
+### Root docs
+- Root README marks Post 2 as `Complete` and includes a Post 2 quickstart.
+- Makefile has `init-post2`, `validate-post2`, v1/v2/v3 plan/apply, seed, load,
+  profile, and teardown targets.
+- `.gitignore` allows `v1.tfvars`, `v2.tfvars`, and `v3.tfvars` while keeping the
+  real `terraform.tfvars` local.
 
-### Shared Terraform modules (`shared/infra/modules/`)
-- `label/`: standard tag set (`project`, `post`, `owner`, `environment`, `managed_by`).
-- `dynamodb/`: on-demand orders table, `customer-index` GSI, PITR off by default.
-- `lambda_api/`: archive, IAM, two Lambdas, HTTP API, routes, stage, log groups, OTLP env, ADOT layer toggle.
-- `observability/`: SNS, 4 alarms (5xx, p99 latency, API errors, enrich errors), 4-widget dashboard.
-- `budget/`: monthly COST budget with 50/80/100% actual-spend emails (created only when an email is set).
+## Verified AWS behavior
 
-### Post 1 infra (`post-01-instrument-from-zero/infra/`)
-- `versions.tf`, `providers.tf`, `variables.tf`, `main.tf`, `outputs.tf`.
-- `terraform.tfvars.example`, `baseline.tfvars`, `structured.tfvars`, `tracing.tfvars`, `failure.tfvars`.
-- Identity, region, and budget live in the gitignored `terraform.tfvars`. The scenario files only change logs, tracing, and failure mode.
-- `log_format` toggles plain vs JSON logs, `enable_tracing` adds the ADOT layer, and `fail_mode` injects an error or slow call inside the `api.create_order` span so the trace shows the failing frame.
-- Post 1 also has `app/README.md`, `scripts/` wrappers, `results/` templates and screenshots folder, `cost.md`, and the full post draft in `README.md`.
-
-**Status:** `terraform fmt` clean; `terraform validate` succeeds; 9/9 app tests pass.
-
-### Post 7 scaffold (`post-07-amazon-ergo/`)
-- `README.md`: Amazon Ergo on Bedrock, the triage experiment, measurements, operational constraints, and definition of done.
-- `cost.md`: Ergo pricing, cost-per-incident formula, safety checklist, measured table.
-- `results/README.md`: fixture set, scoring rubric, latency and cost methods, comparison tables.
-- `scenarios/README.md`: synthetic incident fixture format.
-- `.gitkeep` placeholders for `app/triage/`, `infra/`, `scripts/`, and `results/screenshots/`.
-
-### Verified against live AWS docs (2026-12-03)
-
-Source pages:
-- CloudWatch OTLP getting started
-- ADOT collectorless export
-- Transaction Search getting started
-
-Confirmed facts:
-- OTLP endpoints: `https://xray.<region>.amazonaws.com/v1/traces`, `https://monitoring.<region>.amazonaws.com/v1/metrics`, `https://logs.<region>.amazonaws.com/v1/logs`.
-- Transaction Search must be enabled before using the traces OTLP endpoint.
-- Transaction Search API flow:
-  1. `aws logs put-resource-policy` allowing `xray.amazonaws.com` to `logs:PutLogEvents` on `aws/spans` (and `/aws/application-signals/data`).
-  2. `aws xray update-trace-segment-destination --destination CloudWatchLogs`.
-  3. `aws xray update-indexing-rule --name Default --rule '{"Probabilistic":{"DesiredSamplingPercentage":N}}'`.
-  4. Spans can take ~10 minutes to become searchable.
-- Collectorless ADOT Python env: `OTEL_PYTHON_DISTRO=aws_distro`, `OTEL_PYTHON_CONFIGURATOR=aws_configurator`; logs also need `OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED=true`.
-- Collectorless ADOT samples 100% by default; use `OTEL_TRACES_SAMPLER=parentbased_traceidratio` + arg to control cost. Application Signals should stay disabled to avoid duplicate ingestion cost.
-- Logs IAM needs `logs:PutLogEvents`, `logs:DescribeLogGroups`, `logs:DescribeLogStreams`.
-- Collectorless ADOT supports metrics and traces, not "logs summaries"; Lambda Omni delivers segments/logs itself.
-
-These facts are already reflected in `shared/infra/modules/lambda_api/main.tf`.
-
-### Verified Amazon Ergo facts (2026-12-05)
-
-Source pages:
-- Bedrock model card, Amazon Ergo-1.0
-- Amazon Ergo pricing page
-- AgentCore harness support announcement
-
-Confirmed facts:
-- Ergo-1.0 is GA on Bedrock. It is a 1.1T parameter MoE with 55B active, 1M context, 128K max output, and a May 2026 knowledge cutoff.
-- Model IDs: `amazon.ergo-1.0`, `us.amazon.ergo-1.0`, `global.amazon.ergo-1.0`. In-region inference is not supported.
-- Global CRIS: $1.00 input, $3.00 output, $0.03 cache read, $1.25 cache write per million tokens. US CRIS: $1.10, $3.30, $0.033, $1.375.
-- Standard, Flex, and Batch share the same rates. Turbo mode is a limited preview with pricing TBA.
-- Supported: streaming, prompt caching, structured outputs, client-side tool use, web search, Guardrails, invocation logs, Batch, and application inference profiles.
-- Not supported: Knowledge Bases, prompt routing, CountTokens, and watermarking.
-- On Bedrock it runs with ZDR and ZOA. Open weights are on Hugging Face under the Amazon Ergo Open-Weights License.
-- AgentCore harness supports Ergo via the Converse API and the US Geo or Global inference profile.
-
----
+- OTLP traces endpoint: `https://xray.<region>.amazonaws.com/v1/traces`.
+- Transaction Search must be enabled before traces are accepted.
+- Transaction Search was reverted to `XRay` on 2026-12-16; status confirmed
+  `ACTIVE`.
+- ADOT Lambda layer used: `AWSOpenTelemetryDistroPython:30` in `eu-north-1`.
+- CloudWatch Profiles: no Lambda profiler and no AWS CLI command. Requires AWS
+  MCP or console access for supported compute types.
+- DynamoDB table has a `customer-index` GSI with `ALL` projection.
 
 ## Remaining work (in order)
 
-1. **Run the Post 1 test in a sandbox account**
-   - Follow `post-01-instrument-from-zero/README.md` steps 0 to 6.
-   - Confirm the ADOT layer ARN and the Transaction Search behavior.
-   - Fill `results/results-table-template.md`, `results/screenshots/`, and `cost.md`.
-   - Update the post's "What went wrong" and "Results" sections with real data.
+1. **Implement Post 4**
+   - Five IAM scenario modules, scripts, timing harness, least-privilege fixes.
 
-2. **Implement Post 2**
-   - `app/v1`, `app/v2` (N+1), `app/v3`; load script; py-spy fallback; optional module or explainer for CloudWatch profiles (preview).
+2. **Implement Post 5**
+   - Tags, budget, anomaly monitor, optional Bedrock call, spike script,
+     cost-per-request calculator.
 
-3. **Implement Post 4**
-   - Five IAM scenario modules and scripts, timing harness, least-privilege fixes.
+3. **Implement Post 3**
+   - Three incident scenarios, inject/revert scripts, scoring harness, Ops Agent
+     setup docs.
 
-4. **Implement Post 5**
-   - Tags, budget, anomaly monitor, optional Bedrock call, spike script, cost-per-request calculator.
+4. **Implement Post 6**
+   - Config recorder, rules or conformance pack, remediation, CloudTrail.
 
-5. **Implement Post 3**
-   - Three incident scenarios, inject/revert scripts, scoring harness, Ops Agent setup docs.
+5. **Implement Post 7**
+   - Triage Lambda, Bedrock Converse call, inference profile config, IAM,
+     structured output, fixture set, eval, prompt caching, cost calculator.
 
-6. **Implement Post 6**
-   - Config recorder, rules or conformance pack, remediation, CloudTrail, scenarios.
+6. **Final verification and publish checklist**
+   - `make verify`, relative link check, no secrets or real emails, preview
+     labels, cost and teardown steps.
 
-7. **Implement Post 7**
-   - Triage Lambda, Bedrock Converse call, inference profile config, IAM, structured output, fixture set, eval script, prompt caching, cost calculator.
+7. **Push to GitHub**
+   - Remote: `https://github.com/guderian120/aws-ops-agent-era.git`.
+   - Push still needs GitHub authentication in this environment.
 
-8. **Final verification and publish checklist**
-   - `make verify`, relative link check, no secrets or real emails, preview labels, cost and teardown steps.
+## Known risks and things to verify
 
-9. **Optional**
-   - `git init` (not done; no commits made).
-   - `terraform plan` and `apply` require AWS credentials and were NOT run.
-
----
-
-## Known risks / things to verify before publishing
-
-- The ADOT layer ARN in `tracing.tfvars` / `failure.tfvars` is an **example** (`...aws-otel-python-amd64-ver-1-32-0:1`). Confirm the current ARN in the ADOT docs for your region/architecture.
-- Preview features for Posts 2, 3, 5, 6 (CloudWatch profiles, Ops Agent, Bedrock Gateway, managed conformance packs, IAM Access Troubleshooter) are **not implemented yet** and may be gated. Isolate them behind optional modules and label them preview.
-- Post 7 uses Ergo 1.0, which is GA, but in-region inference is not supported and quotas are account-specific. Verify model access, the inference profile, cross-region IAM, and Service Quotas before building. Turbo mode is a limited preview and must stay out of measured claims.
-- Budget tag filtering is intentionally not used, because cost-allocation tags must be activated first; the budget covers the whole account.
-- Terraform root modules share `shared/app`; the archive is rebuilt per `name_prefix`.
-
-## Resume commands
-
-```bash
-cd /mnt/c/Users/AndyAmponsah/CBUILDER/aws-ops-agent-era
-
-# App tests
-PYTHONPATH=shared/app python3 -m unittest discover -s shared/app/tests -v
-
-# Terraform (already initialized + lock file present)
-cd post-01-instrument-from-zero/infra
-terraform validate
-# terraform plan  -var-file=baseline.tfvars   # needs AWS credentials
-# terraform apply -var-file=baseline.tfvars
-```
-
-## Next immediate step
-
-Run Post 1 in a sandbox account and fill the measured tables. The post draft is
-in `post-01-instrument-from-zero/README.md`; after the run, replace the `<fill>`
-placeholders and the screenshot table, then rewrite "What went wrong" with the
-real surprise from the run.
+- The read-only preflight passed but does not prove write permissions.
+- The project is on the FREE plan. If a service is unavailable, run
+  `aws freetier get-account-plan-state` and check the supported-services list.
+- If resources return Access Denied, check the project spend limit in AWS
+  Settings > Billing.
+- Transaction Search is account-wide, not scoped to this stack.
+- The ADOT layer version can change; re-check before publishing.
+- Post 1 `failure.csv` is stale (healthy-stack run). Use `failure-r1.csv`.
+- Post 1 is destroyed, so trace and DynamoDB span screenshots cannot be
+  recaptured without redeploying.

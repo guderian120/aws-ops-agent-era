@@ -47,5 +47,3 @@ post-06-guardrails-and-audit/
 - [ ] Remediation role is least privilege and its risks are explained.
 - [ ] Preview features labelled.
 - [ ] Resources destroyed.
-
-Next: [Amazon Ergo on Bedrock](../post-07-amazon-ergo/README.md).

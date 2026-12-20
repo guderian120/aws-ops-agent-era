@@ -1,0 +1,18 @@
+# Copy this file to terraform.tfvars and edit it before running apply.
+# terraform.tfvars is gitignored, so a real email stays out of the repo.
+aws_region    = "eu-north-1"
+project       = "ops-agent-era"
+post          = "02"
+owner         = "your-name-or-handle"
+environment   = "sandbox"
+name_prefix   = "ops-era-post02"
+alarm_email   = ""
+
+monthly_budget_usd = 25
+
+# Keep the latency alarm loose: the post is about a regression that did not
+# trip an alarm, so the v2 latency should stay below this threshold.
+alarm_latency_p99_ms = 5000
+
+# Scenario files set read_strategy, service_version, tracing, and log format:
+# v1.tfvars, v2.tfvars, v3.tfvars.

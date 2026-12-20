@@ -17,10 +17,11 @@ locals {
 
   tracing_enabled = var.enable_tracing && var.adot_layer_arn != ""
 
-  # Verified against the CloudWatch OTLP / ADOT collectorless docs (Dec 2026):
+  # Verified against the CloudWatch OTLP / ADOT docs (Dec 2026):
   #   traces  https://xray.<region>.amazonaws.com/v1/traces
   #   metrics https://monitoring.<region>.amazonaws.com/v1/metrics
   #   logs    https://logs.<region>.amazonaws.com/v1/logs
+  # The AWS-managed OpenTelemetry layer for Python uses /opt/otel-instrument.
   # Application Signals is explicitly disabled to avoid duplicate ingestion cost.
   otel_endpoints = merge(
     {
@@ -32,7 +33,7 @@ locals {
       OTEL_TRACES_SAMPLER                  = "parentbased_traceidratio"
       OTEL_TRACES_SAMPLER_ARG              = var.otel_traces_sampler_arg
       OTEL_PROPAGATORS                     = "xray,tracecontext,baggage"
-      AWS_LAMBDA_EXEC_WRAPPER              = "/opt/otel-handler"
+      AWS_LAMBDA_EXEC_WRAPPER              = "/opt/otel-instrument"
     },
     var.otlp_traces_endpoint != "" ? {
       OTEL_TRACES_EXPORTER               = "otlp"
@@ -193,6 +194,13 @@ resource "aws_iam_role_policy" "lambda" {
   })
 }
 
+resource "aws_iam_role_policy_attachment" "application_signals" {
+  count = local.tracing_enabled ? 1 : 0
+
+  role       = aws_iam_role.lambda.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchLambdaApplicationSignalsExecutionRolePolicy"
+}
+
 resource "aws_lambda_function" "enrich" {
   function_name    = local.enrich_function_name
   role             = aws_iam_role.lambda.arn
@@ -239,6 +247,13 @@ resource "aws_lambda_function" "api" {
   }
 
   depends_on = [aws_cloudwatch_log_group.api]
+
+  lifecycle {
+    precondition {
+      condition     = !var.enable_tracing || var.adot_layer_arn != ""
+      error_message = "enable_tracing requires a non-empty adot_layer_arn. Set it in the scenario tfvars or use a supported region."
+    }
+  }
 
   tags = var.tags
 }

@@ -1,0 +1,183 @@
+{
+  "run": "1",
+  "alarm_at": "2026-12-05T02:57:50.081000+00:00",
+  "time_to_root_cause_seconds": 83.77,
+  "log_rows": [
+    {
+      "@timestamp": "2026-12-05 02:57:07.040",
+      "request_id": "H5CMjg9rAi0EKIA=",
+      "route": "POST /orders",
+      "status_code": "500",
+      "duration_ms": "1.19",
+      "@ptr": "hotstore:OTI0OTg4NjE2MDgwOi9hd3MvbGFtYmRhL29wcy1lcmEtcG9zdDAxLWFwaR8xNzk2NDM5NDMyHzE3OTY0Mzk0MzI2NzkfMTQ0MDAxNzIyNDI1ODc1MDY5NR8yNx8xNzk2NDM5NDI3MDQw"
+    },
+    {
+      "@timestamp": "2026-12-05 02:57:06.825",
+      "request_id": "H5CMhhQiAi0EJIw=",
+      "route": "POST /orders",
+      "status_code": "500",
+      "duration_ms": "1.16",
+      "@ptr": "hotstore:OTI0OTg4NjE2MDgwOi9hd3MvbGFtYmRhL29wcy1lcmEtcG9zdDAxLWFwaR8xNzk2NDM5NDMyHzE3OTY0Mzk0MzI2NzkfMTQ0MDAxNzIyNDI1ODc1MDY5NR8yMh8xNzk2NDM5NDI2ODI1"
+    },
+    {
+      "@timestamp": "2026-12-05 02:57:06.223",
+      "request_id": "H5CMbjimgi0EJhg=",
+      "route": "POST /orders",
+      "status_code": "500",
+      "duration_ms": "1.21",
+      "@ptr": "hotstore:OTI0OTg4NjE2MDgwOi9hd3MvbGFtYmRhL29wcy1lcmEtcG9zdDAxLWFwaR8xNzk2NDM5NDMyHzE3OTY0Mzk0MzI2NzkfMTQ0MDAxNzIyNDI1ODc1MDY5NR8xNx8xNzk2NDM5NDI2MjIz"
+    }
+  ],
+  "error_spans": [
+    {
+      "name": "api.create_order",
+      "service": "ops-agent-era-api",
+      "traceId": "6b137d8361845a1c22cfddfd6973e90e",
+      "spanId": "743548ae8b61ef71",
+      "status": "ERROR",
+      "order.id": "b7f02560-e899-4e7e-ad41-eca316568b4a",
+      "events": [
+        {
+          "timeUnixNano": 1796439427039890785,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        },
+        {
+          "timeUnixNano": 1796439427040139401,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/opt/python/opentelemetry/trace/__init__.py\", line 602, in use_span\n    yield span\n  File \"/opt/python/opentelemetry/sdk/trace/__init__.py\", line 1136, in start_as_current_span\n    yield span\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        }
+      ]
+    },
+    {
+      "name": "api.create_order",
+      "service": "ops-agent-era-api",
+      "traceId": "6b137d82682dabd87b9a8cfa0936c2ba",
+      "spanId": "5c512865cc6c900d",
+      "status": "ERROR",
+      "order.id": "1612be27-f740-4cc2-80ac-252eb41a5876",
+      "events": [
+        {
+          "timeUnixNano": 1796439426824279322,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        },
+        {
+          "timeUnixNano": 1796439426824533368,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/opt/python/opentelemetry/trace/__init__.py\", line 602, in use_span\n    yield span\n  File \"/opt/python/opentelemetry/sdk/trace/__init__.py\", line 1136, in start_as_current_span\n    yield span\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        }
+      ]
+    },
+    {
+      "name": "api.create_order",
+      "service": "ops-agent-era-api",
+      "traceId": "6b137d822cf413c65521f6a1165ec13b",
+      "spanId": "0e284380b8ad9de7",
+      "status": "ERROR",
+      "order.id": "2cc58247-4e81-4e2d-a6b6-27f26ec31bc2",
+      "events": [
+        {
+          "timeUnixNano": 1796439426222900779,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        },
+        {
+          "timeUnixNano": 1796439426223165667,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/opt/python/opentelemetry/trace/__init__.py\", line 602, in use_span\n    yield span\n  File \"/opt/python/opentelemetry/sdk/trace/__init__.py\", line 1136, in start_as_current_span\n    yield span\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        }
+      ]
+    },
+    {
+      "name": "api.create_order",
+      "service": "ops-agent-era-api",
+      "traceId": "6b137d813d18d61623f074386a1c9e31",
+      "spanId": "93a200dbda833fa1",
+      "status": "ERROR",
+      "order.id": "3d1404ee-c8bd-4966-84d4-b47546a40e9c",
+      "events": [
+        {
+          "timeUnixNano": 1796439425969070056,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        },
+        {
+          "timeUnixNano": 1796439425969332914,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/opt/python/opentelemetry/trace/__init__.py\", line 602, in use_span\n    yield span\n  File \"/opt/python/opentelemetry/sdk/trace/__init__.py\", line 1136, in start_as_current_span\n    yield span\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        }
+      ]
+    },
+    {
+      "name": "api.create_order",
+      "service": "ops-agent-era-api",
+      "traceId": "6b137d80713b220750bcbc276ef8f50b",
+      "spanId": "1ebedfd48239e066",
+      "status": "ERROR",
+      "order.id": "7f209aff-8558-4244-aecc-6d5f4db0fd75",
+      "events": [
+        {
+          "timeUnixNano": 1796439424919025180,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        },
+        {
+          "timeUnixNano": 1796439424919304106,
+          "name": "exception",
+          "attributes": {
+            "exception.escaped": "False",
+            "exception.stacktrace": "Traceback (most recent call last):\n  File \"/opt/python/opentelemetry/trace/__init__.py\", line 602, in use_span\n    yield span\n  File \"/opt/python/opentelemetry/sdk/trace/__init__.py\", line 1136, in start_as_current_span\n    yield span\n  File \"/var/task/common/tracing.py\", line 52, in span\n    yield current\n  File \"/var/task/api/handler.py\", line 90, in _create_order\n    raise RuntimeError(\"injected failure: FAIL_MODE=error\")\nRuntimeError: injected failure: FAIL_MODE=error\n",
+            "exception.type": "RuntimeError",
+            "exception.message": "injected failure: FAIL_MODE=error"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -4,20 +4,27 @@ A seven-part, hands-on series about running AWS with telemetry, profiles, agents
 cost controls and guardrails. Every post is backed by a deployable Terraform
 stack plus scripts, and every number is meant to come from a real run.
 
-
+> **Repository status:** Posts 1 and 2 are complete. Post 2 has three clean
+> latency runs per version, trace evidence, local fallback profiles, captured
+> screenshots, and a recorded teardown/cost check. Posts 3-7 are scaffolds. Every
+> number in the series is meant to come from a real run, and preview features are
+> labelled and isolated.
 
 ## The series
 
 | # | Post | Core question | Status |
 |---|------|---------------|--------|
-| 1 | [Instrument from zero](post-01-instrument-from-zero/README.md) | Can I follow one request across logs, metrics and traces? | Infra + app ready |
-| 2 | [Find the regression](post-02-find-the-regression/README.md) | Can I locate a slow function after a bad deploy? | Scaffolded |
+| 1 | [Instrument from zero](post-01-instrument-from-zero/README.md) | Can I follow one request across logs, metrics and traces? | Complete |
+| 2 | [Find the regression](post-02-find-the-regression/README.md) | Can I locate a slow function after a bad deploy? | Complete |
 | 3 | [Ops Agent vs you](post-03-ops-agent-vs-you/README.md) | Is an AI ops agent faster or more accurate than me? | Scaffolded |
 | 4 | [Debugging access denied](post-04-debugging-access-denied/README.md) | How much time does Access Troubleshooter save? | Scaffolded |
 | 5 | [Cost operations](post-05-cost-operations/README.md) | Where did this bill come from? | Scaffolded |
 | 6 | [Guardrails and audit](post-06-guardrails-and-audit/README.md) | Can I prove compliance and auto-fix drift? | Scaffolded |
 | 7 | [Amazon Ergo on Bedrock](post-07-amazon-ergo/README.md) | Does a faster, cheaper model lower cost per task? | Scaffolded |
 
+
+Post 2 adds a second axis: `READ_STRATEGY=batch|n_plus_one` changes the DynamoDB
+read path without changing the API response.
 
 ## Repository layout
 
@@ -34,17 +41,26 @@ aws-ops-agent-era/
     scripts/              # load-test, fail, recover, teardown wrappers
     results/              # methodology, CSV templates, captured evidence
     cost.md               # pricing model + measured cost table
-  post-02 ... post-06/    # scaffolds, filled in phase by phase
+  post-02-find-the-regression/
+    README.md             # the post draft
+    infra/                # Terraform root + v1/v2/v3 tfvars
+    app/                  # notes on the shared app and read strategies
+    scripts/              # seed, load-test, py-spy profile, teardown wrappers
+    results/              # methodology, CSV templates, captured evidence
+    cost.md               # pricing model + measured cost table
+  post-03 ... post-07/    # scaffolds, filled in phase by phase
   SESSION-STATE.md        # implementation handoff notes
 ```
 
 ## Prerequisites
 
 - Terraform >= 1.6
-- AWS CLI v2 with credentials for a **sandbox** account
+- AWS CLI v2.32+ with `aws login` for the new AWS experience, or credentials for a **sandbox** account
 - Python 3.12+ (local tests and scripts)
 - An email address for budget and alarm notifications
-- Budgets and CloudWatch permissions in the target account
+- Budgets and CloudWatch permissions in the target project
+
+The examples use the `eu-north-1` project Region. Confirm your selected Region in AWS Settings > View all projects > Overview > Additional Info > Region.
 
 ## Safety first
 
@@ -60,10 +76,11 @@ aws-ops-agent-era/
 ## Quickstart (Post 1)
 
 ```bash
-# 1. Local checks
+# 1. Local checks and read-only AWS preflight
 make test
 make init-post1
 make validate-post1
+make preflight PROFILE=ops-era-tf REGION=eu-north-1
 
 # 2. Edit the gitignored terraform.tfvars (owner, email, region, budget)
 cd post-01-instrument-from-zero/infra
@@ -79,9 +96,9 @@ export API_URL="$(terraform output -raw api_url)"
 LABEL=structured REQUESTS=100 CONCURRENCY=10 \
   ../../post-01-instrument-from-zero/scripts/load-test.sh
 
-# 5. Verify the ADOT layer ARN in tracing.tfvars/failure.tfvars, enable
-#    Transaction Search, then add traces
-../../shared/scripts/enable_transaction_search.sh --apply --region us-east-1 --index-percentage 1
+# 5. The ADOT layer ARN is derived from the Region. Enable Transaction
+#    Search, then add traces.
+../../shared/scripts/enable_transaction_search.sh --apply --region eu-north-1 --index-percentage 1
 terraform apply -var-file=tracing.tfvars
 LABEL=tracing REQUESTS=100 CONCURRENCY=10 \
   ../../post-01-instrument-from-zero/scripts/load-test.sh
@@ -94,6 +111,73 @@ terraform apply -var-file=tracing.tfvars
 # 7. Cost and cleanup
 python3 ../../shared/scripts/cost_report.py
 ../../shared/scripts/teardown.sh ../../post-01-instrument-from-zero --tfvars tracing.tfvars
+```
+
+## Quickstart (Post 2: run and capture)
+
+The full checklist is in [Post 2 results](post-02-find-the-regression/results/README.md).
+
+```bash
+# Terraform does not read `login_session` profiles. Export temporary creds.
+eval "$(aws configure export-credentials --profile ops-era-tf --format env)"
+
+cp post-02-find-the-regression/infra/terraform.tfvars.example \
+  post-02-find-the-regression/infra/terraform.tfvars
+$EDITOR post-02-find-the-regression/infra/terraform.tfvars
+
+make init-post2
+make validate-post2
+./shared/scripts/enable_transaction_search.sh \
+  --apply --region eu-north-1 --index-percentage 100
+
+# v1: fast batch read
+make apply-post2-v1
+export API_URL="$(terraform -chdir=post-02-find-the-regression/infra output -raw api_url)"
+make seed-post2
+LABEL=v1-r1 make load-post2-v1
+LABEL=v1-r2 make load-post2-v1
+LABEL=v1-r3 make load-post2-v1
+
+# v2: the N+1 regression
+make apply-post2-v2
+LABEL=v2-r1 make load-post2-v2
+LABEL=v2-r2 make load-post2-v2
+LABEL=v2-r3 make load-post2-v2
+
+# v3: batch restored
+make apply-post2-v3
+LABEL=v3-r1 make load-post2-v3
+LABEL=v3-r2 make load-post2-v3
+LABEL=v3-r3 make load-post2-v3
+
+# Profiles is preview and has no Lambda support; this is a local py-spy fallback.
+pip install --user py-spy
+READ_STRATEGY=batch make profile-post2
+READ_STRATEGY=n_plus_one make profile-post2
+```
+
+Capture the dashboard after each phase, and the traces once spans appear:
+
+- `v1-dashboard.png`, `v2-dashboard.png`, and `v3-dashboard-recovery.png` from
+  CloudWatch > Dashboards > `ops-era-post02-observability`.
+- `v2-logs-200s.png` from the API Lambda log group.
+- `v1-trace-batch.png` and `v3-trace-batch-restored.png` from CloudWatch >
+  X-Ray traces > Traces.
+- `v2-trace-getitem-zoom.png` showing the repeated `GetItem` spans. The full
+  unzoomed v2 trace was not saved separately; trace IDs and segment counts are
+  in `results/README.md`.
+- `flamegraph-batch.svg` and `flamegraph-n_plus_one.svg` in
+  `post-02-find-the-regression/results/screenshots/`.
+- `latency-v1-v2-v3.png` built from the CSVs.
+
+Spans can take about 10 minutes to appear. Confirm Transaction Search is
+`CloudWatchLogs`, then clean up:
+
+```bash
+make destroy-post2
+./shared/scripts/enable_transaction_search.sh \
+  --revert --region eu-north-1 --yes
+python3 shared/scripts/cost_report.py
 ```
 
 ## Measurements policy

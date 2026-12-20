@@ -44,5 +44,3 @@ Use the sandbox account. Grant least privilege. Document the exact role and perm
 - [ ] At least one honest failure documented.
 - [ ] Permissions and cost recorded.
 - [ ] Preview status labelled.
-
-Next: [Prove it: guardrails and audit](../post-06-guardrails-and-audit/README.md).
